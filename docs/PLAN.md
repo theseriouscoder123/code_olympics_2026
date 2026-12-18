@@ -7,20 +7,20 @@ Window: **Fri 18 Dec 23:30 IST → Mon 21 Dec 23:30 IST**. Feature freeze **Mon 
 Finish a tier completely (tests + docs) before starting the next. If behind schedule, cut from the bottom.
 
 ### Tier 1 — must ship (the entry is incomplete without these)
-- [ ] Lexer, 4 symmetric ragas (bhupali, malkauns, yaman, bhairav), grammar (besur errors with hints)
-- [ ] Decoder + VM with every instruction in SPEC §6.2 (17 ops + NOP), balanced-loop check, runtime errors with source position
-- [ ] Assembler with `print` and `if` macros; `sargam compose`
-- [ ] Examples: hello (all 4 ragas), countdown, fizzbuzz, cat/echo — with golden `.out` files
+- [x] Lexer, 4 symmetric ragas (bhupali, malkauns, yaman, bhairav), grammar (besur errors with hints)
+- [x] Decoder + VM with every instruction in SPEC §6.2 (17 ops + NOP), balanced-loop check, runtime errors with source position
+- [x] Assembler with `print` and `if` macros; `sargam compose`
+- [x] Examples: hello (all 4 ragas), countdown, fizzbuzz, cat/echo — with golden `.out` files
 - [ ] `sargam play` (stereo: melody + drone, calibration prelude, articulation gaps)
 - [ ] `sargam listen` with raga + tonic identification; **round trip byte-for-byte on every example**
-- [ ] `sargam explain`, `sargam check`, `sargam ragas`
+- [x] `sargam explain`, `sargam check`, `sargam ragas`
 - [ ] CLI never shows a traceback for bad input
 - [ ] README v1 (pitch, why it exists, glossary, quick start, language reference, limitations, AI usage)
 
 ### Tier 2 — depth (this is what wins Discipline Mastery)
 - [ ] Brainfuck translator + BF hello world / echo tests (Turing-completeness proof)
 - [ ] Robustness tests: noise 30 dB SNR, tempo range, 22.05/48 kHz, mono
-- [ ] `sargam fmt` (canonical formatter)
+- [x] `sargam fmt` (canonical formatter)
 - [ ] Composer polish: smoother melodies (fewer leaps, stays near madhya saptak)
 - [ ] 20–30 s demo audio clip linked in README + 2-minute demo video
 

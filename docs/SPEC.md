@@ -219,23 +219,47 @@ then one phrase per line, notes separated by single spaces, each phrase ending w
 Humans and examples write `.sasm`; `sargam compose` turns it into notes for any chosen raga.
 
 ```
-# hello.sasm
-print "Hello, World!\n"     # macro: pushes and outputs each char
-push 3
+# countdown.sasm
+push 10
 loop                        # while top != 0
-  dup outn
+  dup outn print "\n"
   push 1 sub
 end
 pop
+print "Liftoff!\n"
 ```
 
-- One instruction per token group; mnemonics = lowercase op names from §6.2.
-- Macros: `print "..."`, `if` … `endif` (pattern: `dup loop … push 0 end pop` variant — define precisely during
-  implementation and document), `neg`.
-- **Note choice:** for each instruction the composer picks a start note so that (a) all notes stay within range,
-  (b) grammar holds, (c) the melody moves smoothly (prefer starting near the previous phrase's last note).
-  This is where the music gets its shape — worth some care, and it's a talking point in the README.
-- The same `.sasm` compiles to every raga → "Hello World in four ragas" demo.
+- Whitespace-separated tokens, `#` comments, case-insensitive mnemonics = lowercase op names from §6.2.
+- Literals: integers (`push -7`), characters (`push 'A'`), strings (`print "..."`). Escapes:
+  `\n \t \0 \\ \" \'`.
+
+**Macros** (all expand to plain instructions):
+
+| Macro | Expansion | Effect |
+| --- | --- | --- |
+| `push -n` | `push 0 push n sub` | negative literal |
+| `print "s"` | `push c outc` per char | print a string |
+| `neg` | `push 0 swap sub` | a → -a |
+| `not` | `push 1 swap loop pop pop push 0 push 0 end pop` | a → 1 if a == 0 else 0 |
+| `eq` | `sub not` | a b → 1 if a == b else 0 |
+| `set x` / `get x` | `push addr store` / `push addr load` | named cells; addresses 0, 1, 2… in order of first use |
+| `if … endif` | `loop pop` … `push 0 end pop` | pops the condition; body runs once if it was non-zero |
+| `if … else … endif` | `dup not swap loop pop` … `push 0 end pop loop pop` … `push 0 end pop` | as above, else branch runs if zero. **The first branch must leave the stack as it found it** (the negated condition sits under it). |
+
+The `if` trick: `loop` skips to after its `end` when the top is 0; otherwise the body runs, `push 0` makes
+`end` fall through, and the final `pop` removes that 0 (or the untouched 0 condition on the skip path).
+
+Nesting of `loop/end` and `if/else/endif` is checked in the `.sasm` source, so errors point at `.sasm` lines.
+
+**Composer (note choice).** An instruction fixes only the *step pattern* of its phrase; the composer picks
+the start note. For every start position in range it scores
+`|start − end of previous phrase| + 3 × (scale degrees outside the madhya octave, summed over notes)` and
+takes the lowest (ties: lowest start). PUSH digits each take the octave closest to the previous note.
+The melody therefore moves stepwise and stays in the middle octave, and every phrase is grammatical
+(leaps ≤ 4) by construction. The first phrase is measured from Sa.
+
+Examples are `examples/<name>.sasm`, composed by `examples/generate.py` (`make examples`) into
+`examples/<name>_<raga>.sargam`; expected output is `<name>.out`, optional input `<name>.in`.
 
 ## 9. Brainfuck translator (`sargam bf`) — Turing-completeness proof
 
@@ -297,6 +321,9 @@ tests/
 
 ## 12. Open design questions (decide in the first hours)
 
+Status: 1 resolved in §8; 2 resolved in §13 (canonical form always includes `sa` and `tempo`, tempo to
+0.01 s); 3 confirmed (the prelude plays the full aaroh with Sa lowest); 4 still open (Tier 3).
+
 1. Exact `if`/`endif` macro expansion (must be stack-neutral and documented).
 2. Whether `tempo`/`sa` header must survive the round trip exactly (yes if canonical format includes them —
    transcriber must estimate tempo; acceptable to round to 0.01 s).
@@ -322,3 +349,8 @@ Recorded here as they are made; they override anything above that disagrees.
 8. **`sargam run` input:** `--input FILE`, otherwise stdin is read only if the program contains `READ`.
    Program output is written exactly as produced (no newline added). On a runtime error, output printed
    so far is shown, then the error.
+9. **Comments:** `#` starts a comment only at the start of a line or after whitespace, so `sa C#4` works.
+10. **Canonical tempo** is written with at most two decimals (`0.2`, `0.25`); the transcriber can only
+    measure tempo to about 10 ms.
+11. **`sargam explain`** prints a static listing (notes, steps, instruction, digit values, loop indentation);
+    `--trace` runs the program and shows the stack and output after each step.
