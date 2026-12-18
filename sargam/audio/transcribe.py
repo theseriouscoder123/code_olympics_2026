@@ -246,7 +246,7 @@ def measure_tempo(phrases: list[list[Segment]]) -> float:
 
 
 def _to_note(segment: Segment, sa: float) -> tuple[int, int]:
-    # Notes outside the raga are kept as heard; the grammar reports them when the program is checked.
+    # Notes outside the raga are kept as heard; the grammar reports them when the program runs.
     semitones = segment.midi - sa
     nearest = round(semitones)
     if abs(semitones - nearest) > MAX_DETUNE:

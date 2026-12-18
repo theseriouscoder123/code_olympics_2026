@@ -2,8 +2,8 @@
 
 The recording is laid out so that it can be read back exactly (see transcribe.py):
 
-* **Stereo split.** Left = melody, right = drone. Listeners hear both; the transcriber reads only the
-  left channel, so the drone can never be mistaken for a note.
+* **Stereo split.** Left = melody, right = drone. Listeners hear both; the transcriber reads
+  only the left channel, so the drone can never be mistaken for a note.
 * **Calibration prelude.** Like a performer announcing the raga, every recording opens with the
   raga's aaroh from Sa to upper Sa, then a long rest. From it the transcriber learns the tonic, the
   raga and the tempo, so `sargam listen` needs no flags.
@@ -34,7 +34,7 @@ DRONE_PEAK = 0.3
 ATTACK = 0.008
 RELEASE = 0.012
 
-# Harmonium-ish timbre: a strong fundamental (keeps pitch detection unambiguous) plus reedy partials.
+# Harmonium-like timbre: a strong fundamental (keeps pitch detection unambiguous), reedy partials.
 HARMONICS = (1.0, 0.55, 0.35, 0.22, 0.14, 0.08)
 
 

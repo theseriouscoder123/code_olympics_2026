@@ -1,7 +1,7 @@
 """Assembler and composer: readable .sasm -> Sargam notes in any raga.
 
-Writing notes by hand is the fun part of Sargam but not the practical one, so programs are written as
-stack-machine mnemonics and *composed* into a raga. Assembling turns text and macros into plain
+Writing notes by hand is the fun part of Sargam but not the practical one, so programs are written
+as stack-machine mnemonics and *composed* into a raga. Assembling turns text and macros into plain
 instructions; composing picks the actual notes. Because an instruction is a melodic shape (a step
 pattern), the composer is free to choose where each phrase starts: it stays close to where the last
 phrase ended and prefers the middle octave, which is what makes the output sound like a melody

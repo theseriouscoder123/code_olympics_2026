@@ -197,22 +197,36 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
 
 ### 7.2 Transcription (`sargam listen`)
 
-1. Read WAV (mono or stereo; resample-free: support 22.05/44.1/48 kHz by parameterising frame sizes).
+1. Read WAV: mono or stereo, 8/16/24/32-bit PCM, 8–192 kHz (tested at 16, 22.05, 44.1 and 48 kHz). All frame
+   sizes are in seconds, so no resampling is needed.
 2. Take the left channel (or the only channel).
-3. Frame-wise pitch with **YIN** (numpy): frame 2048, hop 256 at 44.1 kHz (scale with sample rate).
-4. Energy envelope → segments: silence ≥ 120 ms = phrase boundary; short dips (articulation gaps) = note boundary.
-5. Per segment: median f0 → semitones relative to the calibrated Sa → pitch class + octave.
-6. First phrase = calibration: estimate Sa (lowest note), match the note set against known ragas → raga.
-7. Emit `.sargam` source in canonical formatting (§7.3); optionally run it.
+3. **Segmentation:** loudness (RMS, 6 ms window, 2 ms hop). A frame is sounding when it rises 30% of the way
+   from the local background (minimum loudness over 2.2 s, longer than any note; capped at half a note's
+   level) to a typical note's level. Sounding runs shorter than 30 ms are ignored. A silence of ≥ 110 ms
+   separates phrases; a shorter one separates notes.
+4. **Pitch:** YIN (threshold 0.15, 55–2100 Hz, parabolic interpolation) on frames from the middle 60% of each
+   note; the note's pitch is the median, as a fractional MIDI number. Silent frames have no pitch.
+5. **Calibration:** the first phrase must be the prelude. Sa = average of its first note and its last note
+   minus an octave (fractional, so a slightly detuned recording still works; rounded only for the `sa`
+   name). The prelude's semitone pattern must equal a raga's aaroh exactly.
+6. **Tempo** = total onset-to-onset time inside phrases ÷ number of intervals, rounded to 0.01 s.
+7. Every other note: semitones from Sa, rounded; more than 0.4 semitone off → "out of tune" error.
+8. Emit canonical source (§7.3); `--run` decodes and runs it.
 
-Errors: empty/silent file, too short, corrupt WAV, unknown raga in the prelude, unstable pitch → `AudioError`
-with a clear message (never a traceback).
+Errors: missing/empty/non-WAV/float WAV, silence, notes too short to measure, a missing or unknown prelude,
+out-of-tune or out-of-range notes → `AudioError` with a clear message (never a traceback).
+
+**Known limitation:** a mono mixdown of melody *and* drone does not transcribe. When the melody plays Sa, the
+drone's lower Sa sounds with it, and the mix is periodic at the lower octave, so the note reads an octave
+low. This is why the drone has its own channel. It fails with an `AudioError`, never with wrong source.
+A mono export of the melody channel alone works.
 
 ### 7.3 Canonical source format
 
 So the round trip can be byte-for-byte: header lines `raag <name>`, `sa <note>`, `tempo <s>` in that order, `---`,
 then one phrase per line, notes separated by single spaces, each phrase ending with ` ,`. No comments.
-`sargam fmt` (Tier 2) rewrites any source to canonical form; round-trip tests compare canonical forms.
+`sargam fmt` rewrites any source to canonical form. Example files are canonical, so the round trip is checked
+byte for byte against the checked-in file. Generated source is written with LF line endings on every OS.
 
 ## 8. Assembler (`.sasm` → `.sargam`)
 
@@ -354,3 +368,7 @@ Recorded here as they are made; they override anything above that disagrees.
     measure tempo to about 10 ms.
 11. **`sargam explain`** prints a static listing (notes, steps, instruction, digit values, loop indentation);
     `--trace` runs the program and shows the stack and output after each step.
+12. **Minimum tempo is 0.1 s** per note (was 0.05): shorter notes are too brief for reliable pitch.
+13. **`play`** refuses programs that fail grammar or decoding, and can override `--sa` / `--tempo`. It writes
+    `<name>.wav` in the current folder by default. **`listen`** prints the recovered source (or writes it
+    with `-o`). With `--run` it runs it, and errors then point into the recovered source.

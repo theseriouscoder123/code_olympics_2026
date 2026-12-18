@@ -1,7 +1,7 @@
 """WAV input/output on the standard-library `wave` module, with friendly errors.
 
-Rendering always writes 16-bit stereo PCM. Reading accepts what a user might plausibly feed `listen`:
-mono or stereo, 8/16/24/32-bit PCM, at common sample rates, and returns float samples in [-1, 1].
+Rendering always writes 16-bit stereo PCM. Reading accepts what a user might plausibly feed
+`listen` (mono or stereo, 8/16/24/32-bit PCM, common sample rates) as floats in [-1, 1].
 """
 
 from __future__ import annotations

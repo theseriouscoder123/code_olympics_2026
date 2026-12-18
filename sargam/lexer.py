@@ -95,7 +95,7 @@ def _find_separator(lines: list[str]) -> int:
 
 
 def _strip_comment(line: str) -> str:
-    # '#' starts a comment only at the start of a line or after whitespace, so 'sa C#4' keeps its sharp.
+    # '#' starts a comment only at line start or after whitespace, so 'sa C#4' keeps its sharp.
     return _COMMENT_RE.sub("", line)
 
 
