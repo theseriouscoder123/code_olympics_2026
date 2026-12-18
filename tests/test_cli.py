@@ -86,3 +86,12 @@ def test_bad_max_steps_is_usage_error(tmp_path):
     with pytest.raises(SystemExit) as info:
         main(["run", path, "--max-steps", "0"])
     assert info.value.code == 2
+
+
+def test_fmt_prints_and_writes(tmp_path, capsys):
+    path = write(tmp_path, "raag Bhupali # x\n---\nS R,G\n")
+    assert main(["fmt", path]) == 0
+    expected = "raag bhupali\nsa C#4\ntempo 0.2\n---\nS R ,\nG ,\n"
+    assert capsys.readouterr().out == expected
+    assert main(["fmt", path, "-w"]) == 0
+    assert (tmp_path / "prog.sargam").read_bytes() == expected.encode()

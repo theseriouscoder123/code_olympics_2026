@@ -21,6 +21,7 @@ BODY_SEPARATOR = "---"
 
 _NOTE_RE = re.compile(r"^(\.?)([SrRgGmMPdDnN])('?)$")
 _TOKEN_STOP = set(" \t,|#")
+_COMMENT_RE = re.compile(r"(^|\s)#.*$")
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,8 @@ def _find_separator(lines: list[str]) -> int:
 
 
 def _strip_comment(line: str) -> str:
-    return line.split("#", 1)[0]
+    # '#' starts a comment only at the start of a line or after whitespace, so 'sa C#4' keeps its sharp.
+    return _COMMENT_RE.sub("", line)
 
 
 def _parse_header(lines: list[str]) -> Header:

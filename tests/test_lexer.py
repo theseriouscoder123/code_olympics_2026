@@ -100,3 +100,9 @@ def test_unknown_raga_points_at_value():
     with pytest.raises(LexError) as info:
         parse("raag  darbari\n---\n")
     assert (info.value.line, info.value.col, info.value.length) == (1, 7, 7)
+
+
+def test_sharp_in_sa_is_not_a_comment():
+    program = parse("raag bhupali\nsa C#4 # tonic\n---\n")
+    assert program.header.sa == "C#4"
+    assert parse("raag bhupali\nsa F#3\n---\n").header.sa == "F#3"

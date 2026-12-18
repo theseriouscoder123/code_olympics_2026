@@ -13,6 +13,7 @@ from pathlib import Path
 from sargam import __version__
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
+from sargam.formatter import canonical
 from sargam.lexer import parse
 from sargam.ragas import RAGAS
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
@@ -47,6 +48,23 @@ def cmd_check(args: argparse.Namespace) -> int:
     instructions = decode(program)
     print(f"ok: {len(instructions)} phrases in {program.header.raga.title}, no besur notes")
     return 0
+
+
+def cmd_fmt(args: argparse.Namespace) -> int:
+    text = canonical(parse(read_source(args.file)))
+    if args.write:
+        write_text(args.file, text)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def write_text(path: str, text: str) -> None:
+    """Write a generated file with LF endings, turning OS failures into Sargam errors."""
+    try:
+        Path(path).write_text(text, encoding="utf-8", newline="\n")
+    except OSError as err:
+        raise SargamError(f"cannot write '{path}': {err.strerror}") from None
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -90,6 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="check a program's notation and grammar")
     check.add_argument("file", help="a .sargam source file")
     check.set_defaults(handler=cmd_check)
+
+    fmt = commands.add_parser("fmt", help="rewrite a program in canonical form")
+    fmt.add_argument("file", help="a .sargam source file")
+    fmt.add_argument("-w", "--write", action="store_true", help="overwrite the file")
+    fmt.set_defaults(handler=cmd_fmt)
 
     run = commands.add_parser("run", help="run a program")
     run.add_argument("file", help="a .sargam source file")
