@@ -21,7 +21,7 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [x] Brainfuck translator + BF hello world / echo tests (Turing-completeness proof)
 - [x] Robustness tests: noise 30 dB SNR, tempo range, 22.05/48 kHz, mono
 - [x] `sargam fmt` (canonical formatter)
-- [ ] Composer polish: smoother melodies (fewer leaps, stays near madhya saptak)
+- [x] Composer polish: smoother melodies (fewer leaps, stays near madhya saptak)
 - [ ] 20–30 s demo audio clip linked in README + 2-minute demo video
 
 ### Tier 3 — stretch (only if Tier 2 is green by Sunday evening)

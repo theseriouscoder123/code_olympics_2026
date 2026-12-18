@@ -44,6 +44,8 @@ def _comment(instruction: Instruction, raga: Raga) -> str:
         return f"    # {note}"
     if instruction.op is Op.LOOP:
         return "    # while top != 0"
+    if instruction.op is Op.NOP:
+        return "    # a single note: a rest for the machine"
     return ""
 
 

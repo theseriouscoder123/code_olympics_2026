@@ -307,9 +307,16 @@ def _unescape(token: Token) -> str:
 
 
 def compose(instructions: list[AsmInstruction], raga: Raga) -> list[list[NoteSpec]]:
-    """Choose notes for every instruction so the melody is valid in `raga` and moves smoothly."""
+    """Choose notes for every instruction so the melody is valid in `raga` and moves smoothly.
+
+    The melody starts from Sa and ends on Sa: a raga performance resolves to the tonic, so the
+    composer adds a final one-note phrase on the Sa nearest the last note. A one-note phrase is a
+    `nop`, so the cadence changes the music, not the program.
+    """
     composer = _Composer(raga)
-    return [composer.phrase(instruction) for instruction in instructions]
+    phrases = [composer.phrase(instruction) for instruction in instructions]
+    phrases.append(composer.cadence())
+    return phrases
 
 
 class _Composer:
@@ -333,6 +340,12 @@ class _Composer:
             raise AssemblyError(f"cannot fit '{instruction.op.value}' in {self.raga.title}")
         self.anchor = best[-1]
         return [self.raga.note_at(position) for position in best]
+
+    def cadence(self) -> list[NoteSpec]:
+        """A final Sa: middle Sa unless upper or lower Sa is closer to where the melody ended."""
+        sa_positions = [octave * self.raga.size for octave in range(MIN_OCTAVE, MAX_OCTAVE + 1)]
+        nearest = min(sa_positions, key=lambda p: (abs(p - self.anchor), abs(p)))
+        return [self.raga.note_at(nearest)]
 
     def _positions(self, instruction: AsmInstruction, start: int) -> list[int] | None:
         positions = [start]

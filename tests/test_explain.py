@@ -14,7 +14,7 @@ def build(text, raga="bhupali"):
 def test_listing_shows_steps_ops_and_digits():
     program, instructions = build("push 72 outc")
     text = listing(program, instructions)
-    assert text.startswith("Raag Bhupali (S R G P D), 2 phrases")
+    assert text.startswith("Raag Bhupali (S R G P D), 3 phrases")
     assert "push 72    # base-5 digits 2 4 2, 'H'" in text
     assert "0 +3" in text and "outc" in text
 

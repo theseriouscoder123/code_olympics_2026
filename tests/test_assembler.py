@@ -28,7 +28,13 @@ def test_composed_output_is_grammatical_and_decodes_to_same_ops(raga):
     source = compose_source(text, get_raga(raga))
     decoded = [(i.op, i.operand) for i in decode(parse(source))]
     expected = [(i.op, i.operand) for i in assemble(text)]
-    assert decoded == expected
+    assert decoded == expected + [(Op.NOP, None)]  # the closing cadence on Sa
+
+
+@pytest.mark.parametrize("raga", RAGA_NAMES)
+def test_every_composition_ends_on_sa(raga):
+    source = compose_source('print "x" push 7', get_raga(raga))
+    assert source.endswith("\nS ,\n") or source.endswith("\nS' ,\n") or source.endswith("\n.S ,\n")
 
 
 def test_push_variants():
