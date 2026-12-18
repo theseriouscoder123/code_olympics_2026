@@ -1,0 +1,14 @@
+# The first 15 Fibonacci numbers, separated by spaces.
+push 0 set a
+push 1 set b
+push 15                          # numbers left to print
+loop
+  get a outn
+  dup push 1 eq not if print " " endif   # no space after the last one
+  get a get b add                # next = a + b
+  get b set a                    # a = b
+  set b                          # b = next
+  push 1 sub
+end
+pop
+print "\n"

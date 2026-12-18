@@ -1,7 +1,7 @@
 # Sargam developer commands. PYTHON can be overridden: make test PYTHON=python
 PYTHON ?= python3
 
-.PHONY: install test test-all roundtrip
+.PHONY: install test test-all roundtrip examples
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -15,3 +15,7 @@ test-all:
 
 roundtrip:
 	$(PYTHON) -m pytest -q tests/test_roundtrip.py
+
+# Regenerate every example .sargam from its .sasm source. Examples are never hand-edited.
+examples:
+	$(PYTHON) examples/generate.py

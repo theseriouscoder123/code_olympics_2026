@@ -1,0 +1,8 @@
+# Count down from 10, then lift off. Shows a loop: 'loop' ... 'end' repeats while the top is non-zero.
+push 10
+loop
+  dup outn print "\n"
+  push 1 sub
+end
+pop
+print "Liftoff!\n"

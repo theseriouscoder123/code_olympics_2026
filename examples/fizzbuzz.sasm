@@ -1,0 +1,17 @@
+# FizzBuzz from 1 to 30. Shows variables (set/get) and if/else/endif.
+push 1 set n
+push 30                          # iterations left, kept on the stack
+loop
+  get n push 15 mod not
+  if print "FizzBuzz" else
+    get n push 3 mod not
+    if print "Fizz" else
+      get n push 5 mod not
+      if print "Buzz" else get n outn endif
+    endif
+  endif
+  print "\n"
+  get n push 1 add set n
+  push 1 sub
+end
+pop

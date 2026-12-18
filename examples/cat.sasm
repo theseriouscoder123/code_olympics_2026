@@ -1,0 +1,7 @@
+# Echo standard input to standard output. 'read' pushes -1 at end of input.
+read dup push 1 add              # c, c+1 (c+1 is 0 only at end of input)
+loop
+  pop outc
+  read dup push 1 add
+end
+pop pop
