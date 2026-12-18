@@ -86,6 +86,9 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
     # A typical note's loudness, robust to a few louder or quieter notes and to long silences.
     level = np.percentile(loud[loud > 0.05 * np.max(loud)], 75)
     background = _rolling_min(loud, max(1, int(BACKGROUND_WINDOW * rate / hop)))
+    # A recording with no gaps at all is one long sound, not silence: never let the background
+    # estimate climb to the level of the notes themselves.
+    background = np.minimum(background, 0.5 * level)
     sounding = loud > background + SOUNDING_RATIO * np.maximum(level - background, 0)
 
     phrases: list[list[Segment]] = []
