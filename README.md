@@ -46,7 +46,7 @@ Needs Python 3.11+ (the only runtime dependency is numpy).
 ```bash
 git clone <this repo> && cd Sargam
 make install          # pip install -e ".[dev]"
-make test             # about 960 tests, ~25 s
+make test             # about 1,000 tests, ~30 s
 make roundtrip        # every example: play -> listen -> byte-identical source -> same output
 ```
 
@@ -334,7 +334,7 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 
 ## Testing
 
-`make test` runs about 960 tests in about 25 seconds: every token, grammar rule and instruction in every
+`make test` runs about 1,000 tests in about 30 seconds: every token, grammar rule and instruction in every
 raga; every assembler macro; golden output for every example; disassemble → re-compose in all five ragas for
 every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
 stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
