@@ -66,7 +66,9 @@ def test_random_grammatical_programs_run_cleanly(seed):
     for _ in range(rng.randint(1, 40)):
         phrase = []
         for _ in range(rng.randint(1, 5)):
-            position = max(raga.lowest_position(), min(raga.highest_position(), position + rng.randint(-4, 4)))
+            position = max(
+                raga.lowest_position(), min(raga.highest_position(), position + rng.randint(-4, 4))
+            )
             phrase.append(raga.note_at(position))
         phrases.append(phrase)
     text = render_source(raga.name, "C#4", 0.2, phrases)

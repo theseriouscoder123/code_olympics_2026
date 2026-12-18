@@ -18,6 +18,8 @@ from sargam.audio.synth import render
 from sargam.audio.transcribe import transcribe_text
 from sargam.audio.wavfile import write_wav
 from sargam.bf import bf_to_sasm
+from sargam.audio.roundtrip import verify
+from sargam.disasm import convert, disassemble
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
 from sargam.explain import listing, trace
@@ -128,6 +130,43 @@ def _compose_and_write(sasm: str, args: argparse.Namespace) -> None:
         write_text(args.output, text)
     else:
         write_exact(text)
+
+
+def cmd_disasm(args: argparse.Namespace) -> int:
+    write_exact(disassemble(load_program(args.file)))
+    return 0
+
+
+def cmd_convert(args: argparse.Namespace) -> int:
+    program = parse(read_source(args.file))
+    instructions = decode(program)
+    sa = parse_sa(args.sa) if args.sa else program.header.sa
+    tempo = parse_tempo(args.tempo) if args.tempo else program.header.tempo
+    text = convert(instructions, get_raga(args.raag), sa, tempo)
+    if args.output:
+        write_text(args.output, text)
+    else:
+        write_exact(text)
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    text = read_source(args.file)
+    input_text = read_source(args.input) if args.input else ""
+    result = verify(text, input_text=input_text, keep=Path(args.keep) if args.keep else None)
+    phrases = len(parse(result.original).phrases)
+    print(f"played {args.file}: {result.seconds:.1f} s of audio, {phrases} phrases")
+    if text.replace("\r\n", "\n") != result.original:
+        print("  (compared with its canonical form; 'sargam fmt -w' makes the file canonical)")
+    if result.identical:
+        print("PASS  listen recovered the source byte for byte")
+    else:
+        print(f"FAIL  recovered source differs: {result.first_difference()}")
+    if result.same_behaviour:
+        print(f"PASS  both run to the same output ({len(result.output_before)} characters)")
+    else:
+        print("FAIL  the recovered program behaves differently")
+    return 0 if result.identical and result.same_behaviour else 1
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -243,6 +282,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_compose_options(compose)
     compose.set_defaults(handler=cmd_compose)
 
+    disasm = commands.add_parser("disasm", help="show a program as readable assembly (.sasm)")
+    disasm.add_argument("file", help="a .sargam source file")
+    disasm.set_defaults(handler=cmd_disasm)
+
+    convert_cmd = commands.add_parser("convert", help="re-compose a program into another raga")
+    convert_cmd.add_argument("file", help="a .sargam source file")
+    _add_compose_options(convert_cmd)
+    convert_cmd.set_defaults(handler=cmd_convert)
+
     bf = commands.add_parser("bf", help="translate Brainfuck into a raga")
     bf.add_argument("file", help="a Brainfuck source file")
     _add_compose_options(bf)
@@ -262,6 +310,14 @@ def build_parser() -> argparse.ArgumentParser:
     listen.add_argument("--run", action="store_true", help="run the recovered program")
     _add_run_options(listen)
     listen.set_defaults(handler=cmd_listen)
+
+    verify_cmd = commands.add_parser(
+        "verify", help="prove the round trip: play, listen, compare byte for byte, run both"
+    )
+    verify_cmd.add_argument("file", help="a .sargam source file")
+    verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
+    verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
+    verify_cmd.set_defaults(handler=cmd_verify)
 
     run = commands.add_parser("run", help="run a program")
     run.add_argument("file", help="a .sargam source file")

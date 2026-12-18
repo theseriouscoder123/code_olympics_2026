@@ -392,3 +392,8 @@ Recorded here as they are made; they override anything above that disagrees.
     melody resolves to the tonic. Composer weights were measured across all examples in all four ragas:
     phrases join on average < 1 scale degree apart and ~98% of notes stay in the middle octave; the
     octave weight of 3 is the point past which nothing improves.
+15. **`sargam disasm`** prints a program as `.sasm` (loops indented, `push c outc` runs folded back into
+    `print "..."`, the final cadence `nop` dropped). **`sargam convert --raag R`** re-composes a program into
+    another raga via its instructions; converting `hello_yaman` to Malkauns reproduces `hello_malkauns`
+    exactly. **`sargam verify`** renders, transcribes and compares one program byte for byte, then runs
+    both versions (output and runtime errors must match); exit 0 only if both checks pass.
