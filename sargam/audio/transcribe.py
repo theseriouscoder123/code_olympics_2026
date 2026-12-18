@@ -1,0 +1,246 @@
+"""Recording -> program: find the notes, measure their pitch, rebuild the exact source.
+
+Steps (SPEC section 7.2):
+
+1. Read the WAV and keep the melody channel (left, or the only one).
+2. Segment by loudness: a sounding stretch is a note; a short silence separates notes, a long one
+   (>= PHRASE_GAP) separates phrases.
+3. Measure each note's pitch with YIN, a standard autocorrelation-style pitch detector.
+4. The first phrase is the calibration prelude (the raga's scale, Sa to upper Sa). It gives the
+   tonic, which raga it is, and the tempo; every other note is read relative to that tonic.
+5. Write the result in canonical form, so it can be compared with the original byte for byte.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from sargam.errors import AudioError
+from sargam.formatter import render
+from sargam.lexer import MAX_TEMPO, MIN_TEMPO, Program, parse
+from sargam.pitch import MAX_SA_MIDI, MIN_SA_MIDI, hz_to_midi, midi_to_name
+from sargam.ragas import MAX_OCTAVE, MIN_OCTAVE, RAGAS, Raga, note_token
+
+from .wavfile import read_wav
+
+# Silence longer than this is a phrase boundary; shorter is just the gap between two notes. It sits
+# between the synth's articulation gap (25 ms) and its phrase rest (200 ms) with margin both ways.
+PHRASE_GAP = 0.11
+MIN_NOTE = 0.03  # sounding stretches shorter than this are clicks or noise, not notes
+HOP = 0.002  # loudness envelope resolution
+LOUDNESS_WINDOW = 0.006
+SILENCE_RATIO = 0.1  # "silent" = below this fraction of a typical note's loudness
+
+MIN_HZ = 55.0  # below mandra Sa of the lowest allowed tonic (C3 -> C2 = 65 Hz)
+MAX_HZ = 2100.0  # above taar Ni of the highest allowed tonic (B4 -> A#6 = 1865 Hz)
+YIN_THRESHOLD = 0.15
+MAX_DETUNE = 0.4  # semitones a note may sit away from the expected pitch before we give up
+
+
+@dataclass(frozen=True)
+class Segment:
+    """One detected note: where it sounds (seconds) and its pitch as a fractional MIDI number."""
+
+    start: float
+    end: float
+    midi: float
+
+
+def transcribe(path: str | Path) -> Program:
+    """Read a recording made by `sargam play` and return the program it encodes."""
+    return parse(transcribe_text(path))
+
+
+def transcribe_text(path: str | Path) -> str:
+    """Like `transcribe`, but return the canonical source text."""
+    samples, rate = read_wav(path)
+    melody = samples[:, 0]
+    phrases = detect_phrases(melody, rate)
+    if not phrases:
+        raise AudioError(f"'{path}' is silent: no notes found")
+    prelude, body = phrases[0], phrases[1:]
+    sa, raga = calibrate(prelude)
+    tempo = measure_tempo(phrases)
+    notes = [[_to_note(segment, sa) for segment in phrase] for phrase in body]
+    return render(raga.name, midi_to_name(round(sa)), tempo, notes)
+
+
+# ---------------------------------------------------------------------------------------------
+# Segmentation
+# ---------------------------------------------------------------------------------------------
+
+
+def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
+    """Split the melody into phrases of notes, each with its measured pitch."""
+    hop = _hop_samples(rate)
+    loud = _loudness(signal, rate)
+    if loud.size == 0 or np.max(loud) <= 1e-4:
+        return []
+    # A typical note's loudness, robust to a few louder or quieter notes and to long silences.
+    level = np.percentile(loud[loud > 0.05 * np.max(loud)], 75)
+    sounding = loud > SILENCE_RATIO * level
+
+    phrases: list[list[Segment]] = []
+    current: list[Segment] = []
+    previous_end = None
+    for start, end in _runs(sounding):
+        # Convert with the hop actually used (a whole number of samples), or times drift.
+        start_s, end_s = start * hop / rate, end * hop / rate
+        if end_s - start_s < MIN_NOTE:
+            continue
+        if previous_end is not None and start_s - previous_end >= PHRASE_GAP and current:
+            phrases.append(current)
+            current = []
+        a, b = int(start_s * rate), int(end_s * rate)
+        current.append(Segment(start_s, end_s, _note_pitch(signal[a:b], rate, start_s)))
+        previous_end = end_s
+    if current:
+        phrases.append(current)
+    return phrases
+
+
+def _hop_samples(rate: int) -> int:
+    return max(1, int(HOP * rate))
+
+
+def _loudness(signal: np.ndarray, rate: int) -> np.ndarray:
+    hop = _hop_samples(rate)
+    window = max(hop, int(LOUDNESS_WINDOW * rate))
+    power = np.concatenate([[0.0], np.cumsum(signal**2)])
+    starts = np.arange(0, max(0, len(signal) - window + 1), hop)
+    return np.sqrt((power[starts + window] - power[starts]) / window)
+
+
+def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """(start, end) index pairs of consecutive True values."""
+    padded = np.concatenate([[False], mask, [False]]).astype(np.int8)
+    edges = np.flatnonzero(np.diff(padded))
+    return list(zip(edges[::2], edges[1::2]))
+
+
+# ---------------------------------------------------------------------------------------------
+# Pitch (YIN)
+# ---------------------------------------------------------------------------------------------
+
+
+def _note_pitch(note: np.ndarray, rate: int, at: float) -> float:
+    """Median YIN pitch over the steady middle of a note, as a fractional MIDI number."""
+    max_lag = int(rate / MIN_HZ)
+    window = max_lag + 64
+    trim = len(note) // 5  # skip attack and release
+    steady = note[trim : len(note) - trim]
+    if len(steady) < window + max_lag:
+        steady = note  # short note: use all of it
+    if len(steady) < window + max_lag:
+        raise AudioError(
+            f"note at {at:.2f}s is too short to measure",
+            hint="render with a slower tempo (e.g. 'sargam play --tempo 0.25')",
+        )
+    hop = max(1, (len(steady) - window - max_lag) // 4)
+    estimates = []
+    for start in range(0, len(steady) - window - max_lag + 1, hop):
+        hz = yin(steady[start : start + window + max_lag], rate, window, max_lag)
+        if hz is not None:
+            estimates.append(hz_to_midi(hz))
+    if not estimates:
+        raise AudioError(f"no clear pitch in the note at {at:.2f}s")
+    return float(np.median(estimates))
+
+
+def yin(frame: np.ndarray, rate: int, window: int, max_lag: int) -> float | None:
+    """Fundamental frequency of one frame (de Cheveigne & Kawahara, 2002), or None if unvoiced."""
+    min_lag = max(2, int(rate / MAX_HZ))
+    x = frame - np.mean(frame)
+    if np.sqrt(np.mean(x**2)) < 1e-4:
+        return None  # silence has no pitch
+    # Difference function d(tau) = sum (x[j] - x[j+tau])^2, via energies and an FFT correlation.
+    size = 1 << int(np.ceil(np.log2(window + max_lag + 1)))
+    spectrum_a = np.fft.rfft(x[:window], size)
+    spectrum_b = np.fft.rfft(x[: window + max_lag], size)
+    cross = np.fft.irfft(np.conj(spectrum_a) * spectrum_b, size)[: max_lag + 1]
+    energy = np.concatenate([[0.0], np.cumsum(x**2)])
+    lags = np.arange(max_lag + 1)
+    diff = energy[window] + (energy[lags + window] - energy[lags]) - 2 * cross
+    # Cumulative mean normalisation makes the threshold independent of loudness.
+    normalised = np.ones_like(diff)
+    running = np.cumsum(diff[1:])
+    normalised[1:] = diff[1:] * lags[1:] / np.where(running == 0, 1, running)
+
+    candidates = np.flatnonzero(normalised[min_lag:] < YIN_THRESHOLD)
+    if candidates.size == 0:
+        return None
+    tau = candidates[0] + min_lag
+    while tau + 1 <= max_lag and normalised[tau + 1] < normalised[tau]:
+        tau += 1  # walk down to the bottom of the dip
+    if 1 <= tau < max_lag:  # parabolic interpolation for sub-sample accuracy
+        a, b, c = normalised[tau - 1], normalised[tau], normalised[tau + 1]
+        denominator = a - 2 * b + c
+        offset = 0.5 * (a - c) / denominator if denominator else 0.0
+    else:
+        offset = 0.0
+    return rate / (tau + offset)
+
+
+# ---------------------------------------------------------------------------------------------
+# Calibration and note naming
+# ---------------------------------------------------------------------------------------------
+
+
+def calibrate(prelude: list[Segment]) -> tuple[float, Raga]:
+    """From the opening scale: Sa's pitch (fractional MIDI, absorbs small detuning) and the raga."""
+    if len(prelude) < 6:
+        raise _prelude_error(f"the opening phrase has {len(prelude)} notes")
+    first, last = prelude[0].midi, prelude[-1].midi
+    if abs(last - first - 12) > 2 * MAX_DETUNE:
+        raise _prelude_error("the opening phrase does not span an octave from Sa to upper Sa")
+    sa = (first + last - 12) / 2
+    if not MIN_SA_MIDI - 0.5 <= sa <= MAX_SA_MIDI + 0.5:
+        raise _prelude_error(f"its Sa ({midi_to_name(round(sa))}) is outside the supported range")
+
+    scale = []
+    for segment in prelude[:-1]:
+        semitones = segment.midi - sa
+        if abs(semitones - round(semitones)) > MAX_DETUNE:
+            raise _prelude_error(f"the note at {segment.start:.2f}s is between two notes")
+        scale.append(round(semitones))
+    for raga in RAGAS.values():
+        if tuple(scale) == raga.aaroh:
+            return sa, raga
+    spelled = " ".join(note_token(pc % 12, 0) for pc in scale)
+    raise _prelude_error(f"its scale ({spelled}) is not a known raga")
+
+
+def _prelude_error(problem: str) -> AudioError:
+    return AudioError(
+        f"cannot identify the raga: {problem}",
+        hint="recordings must start with the raga's aaroh from Sa to upper Sa, as 'sargam play' "
+        "renders them",
+    )
+
+
+def measure_tempo(phrases: list[list[Segment]]) -> float:
+    """Seconds per note, from note onsets inside phrases (averaged over every interval)."""
+    span = sum(phrase[-1].start - phrase[0].start for phrase in phrases)
+    intervals = sum(len(phrase) - 1 for phrase in phrases)
+    tempo = round(span / intervals, 2)
+    if not MIN_TEMPO <= tempo <= MAX_TEMPO:
+        raise AudioError(f"measured tempo {tempo}s per note is outside {MIN_TEMPO}-{MAX_TEMPO}s")
+    return tempo
+
+
+def _to_note(segment: Segment, sa: float) -> tuple[int, int]:
+    # Notes outside the raga are kept as heard; the grammar reports them when the program is checked.
+    semitones = segment.midi - sa
+    nearest = round(semitones)
+    if abs(semitones - nearest) > MAX_DETUNE:
+        raise AudioError(
+            f"the note at {segment.start:.2f}s is out of tune "
+            f"({semitones - nearest:+.2f} semitones from the nearest note)"
+        )
+    octave, pc = divmod(nearest, 12)
+    if not MIN_OCTAVE <= octave <= MAX_OCTAVE:
+        raise AudioError(f"the note at {segment.start:.2f}s is outside the three octaves")
+    return pc, octave

@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from sargam import __version__
 from sargam.assembler import compose_source
+from sargam.audio.synth import render
+from sargam.audio.transcribe import transcribe_text
+from sargam.audio.wavfile import write_wav
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
 from sargam.explain import listing, trace
-from sargam.formatter import canonical
+from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
 from sargam.pitch import DEFAULT_SA
 from sargam.ragas import RAGAS, get_raga
@@ -69,8 +73,18 @@ def cmd_fmt(args: argparse.Namespace) -> int:
     if args.write:
         write_text(args.file, text)
     else:
-        sys.stdout.write(text)
+        write_source_to_stdout(text)
     return 0
+
+
+def write_source_to_stdout(text: str) -> None:
+    """Print generated source with LF endings on every OS, so it can be compared byte for byte."""
+    sys.stdout.flush()
+    if hasattr(sys.stdout, "buffer"):
+        sys.stdout.buffer.write(text.encode("utf-8"))
+        sys.stdout.buffer.flush()
+    else:  # e.g. captured output in tests
+        sys.stdout.write(text)
 
 
 def write_text(path: str, text: str) -> None:
@@ -89,12 +103,57 @@ def cmd_compose(args: argparse.Namespace) -> int:
     if args.output:
         write_text(args.output, text)
     else:
-        sys.stdout.write(text)
+        write_source_to_stdout(text)
     return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    instructions = load_program(args.file)
+    return execute(load_program(args.file), args)
+
+
+def cmd_play(args: argparse.Namespace) -> int:
+    program = parse(read_source(args.file))
+    decode(program)  # refuse to perform a program with besur notes or broken loops
+    header = program.header
+    if args.sa:
+        header = replace(header, sa=parse_sa(args.sa))
+    if args.tempo:
+        header = replace(header, tempo=parse_tempo(args.tempo))
+    program = replace(program, header=header)
+    samples, rate = render(program)
+    output = args.output or Path(args.file).with_suffix(".wav").name
+    write_wav(output, samples, rate)
+    raga = program.header.raga
+    print(
+        f"wrote {output}: {len(samples) / rate:.1f} s, {raga.title}, Sa = {program.header.sa}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def cmd_listen(args: argparse.Namespace) -> int:
+    text = transcribe_text(args.file)
+    program = parse(text)
+    header = program.header
+    print(
+        f"heard {header.raga.title}, Sa = {header.sa}, tempo {format_tempo(header.tempo)} s, "
+        f"{len(program.phrases)} phrases",
+        file=sys.stderr,
+    )
+    if args.output:
+        write_text(args.output, text)
+    if not args.run:
+        if not args.output:
+            write_source_to_stdout(text)
+        return 0
+    # Errors from here on point into the recovered source, not into the WAV file.
+    args.source_text = text
+    args.source_name = f"<recovered from {args.file}>"
+    return execute(decode(program), args)
+
+
+def execute(instructions: list[Instruction], args: argparse.Namespace) -> int:
+    """Run decoded instructions with the --input / --max-steps options and print the output."""
     machine = Machine(instructions, input_text=_program_input(args, instructions))
     machine.max_steps = args.max_steps
     try:
@@ -157,18 +216,36 @@ def build_parser() -> argparse.ArgumentParser:
     compose.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
     compose.set_defaults(handler=cmd_compose)
 
+    play = commands.add_parser("play", help="render a program as music (WAV)")
+    play.add_argument("file", help="a .sargam source file")
+    play.add_argument("-o", "--output", metavar="WAV", help="output file (default: <name>.wav)")
+    play.add_argument("--sa", metavar="NOTE", help="override the tonic, e.g. D4")
+    play.add_argument("--tempo", metavar="SEC", help="override seconds per note")
+    play.set_defaults(handler=cmd_play)
+
+    listen = commands.add_parser("listen", help="recover a program from a recording")
+    listen.add_argument("file", help="a .wav file made by 'sargam play'")
+    listen.add_argument("-o", "--output", metavar="FILE", help="write the recovered source here")
+    listen.add_argument("--run", action="store_true", help="run the recovered program")
+    _add_run_options(listen)
+    listen.set_defaults(handler=cmd_listen)
+
     run = commands.add_parser("run", help="run a program")
     run.add_argument("file", help="a .sargam source file")
-    run.add_argument("--input", metavar="FILE", help="text the program reads (default: stdin)")
-    run.add_argument(
+    _add_run_options(run)
+    run.set_defaults(handler=cmd_run)
+    return parser
+
+
+def _add_run_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--input", metavar="FILE", help="text the program reads (default: stdin)")
+    command.add_argument(
         "--max-steps",
         type=_positive_int,
         default=DEFAULT_MAX_STEPS,
         metavar="N",
         help=f"stop after N instructions (default {DEFAULT_MAX_STEPS:,})",
     )
-    run.set_defaults(handler=cmd_run)
-    return parser
 
 
 def _positive_int(text: str) -> int:
@@ -190,8 +267,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.handler(args)
     except SargamError as err:
-        source = _source_for_error(args)
-        print(err.render(source, getattr(args, "file", None)), file=sys.stderr)
+        source = getattr(args, "source_text", None) or _source_for_error(args)
+        name = getattr(args, "source_name", None) or getattr(args, "file", None)
+        print(err.render(source, name), file=sys.stderr)
         return 1
 
 

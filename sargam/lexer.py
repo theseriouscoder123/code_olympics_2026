@@ -17,7 +17,7 @@ from sargam.pitch import DEFAULT_SA, MAX_SA_MIDI, MIN_SA_MIDI, midi_to_name, par
 from sargam.ragas import SWARA_NAMES, TOKEN_TO_PC, Raga, get_raga, note_token
 
 DEFAULT_TEMPO = 0.2
-MIN_TEMPO = 0.05
+MIN_TEMPO = 0.1  # shorter notes are too brief to measure their pitch reliably
 MAX_TEMPO = 2.0
 BODY_SEPARATOR = "---"
 
