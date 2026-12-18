@@ -1,0 +1,305 @@
+# Sargam Language Specification — v0.1 (design, pre-kickoff)
+
+Status: design agreed before kickoff. Implementation may refine details; any change to notation or opcodes must
+update this file **and** regenerate all examples.
+
+---
+
+## 1. Design principles
+
+1. **A program is a performance.** Source is sargam notation; it can be played and recorded.
+2. **The raga is the grammar.** Notes outside the raga, or moves that break its rules, are syntax errors.
+3. **Meaning lives in movement.** Instructions come from steps *along the raga's own scale*, so a program is
+   key-independent (any tonic) — like real music.
+4. **Round trip is the proof.** `play` → `listen` must reproduce the source byte-for-byte for every example.
+5. **Errors teach.** Every error names the note, the position, the rule broken, and a fix.
+
+## 2. Glossary (also goes in the README)
+
+| Term | Meaning in music | Meaning in Sargam |
+| --- | --- | --- |
+| Swara | A note (Sa Re Ga Ma Pa Dha Ni) | A token |
+| Sa | The tonic | Reference pitch; base of number digits |
+| Raga | A melodic framework: allowed notes + movement rules | A dialect: allowed tokens + grammar |
+| Aaroh / Avroh | Ascending / descending note sequence of a raga | Notes allowed when moving up / down |
+| Varjit swar | A note forbidden in a raga | A token that is a syntax error in that raga |
+| Besur | Off-note / out of tune | The name of our syntax error |
+| Komal / Tivra | Flat / sharp variant of a note | Lowercase letter / uppercase `M` |
+| Mandra / Madhya / Taar saptak | Lower / middle / upper octave | Octave marks `.` / none / `'` |
+| Phrase | A breath-length musical line | One instruction |
+| Tanpura | Drone instrument holding Sa and Pa | Background channel in rendered audio |
+| Taal | Rhythmic cycle (e.g. teentaal, 16 beats) | Optional bar-line lint + audio timing (stretch) |
+
+## 3. Source format
+
+File extension: `.sargam`, UTF-8 text.
+
+```
+# Hello in Raag Bhupali
+raag bhupali
+sa C#4            # optional: tonic for audio rendering (default C#4 = 277.18 Hz)
+tempo 0.2         # optional: seconds per note (default 0.2)
+---
+S R G D G , S S P , ...
+```
+
+- **Header** (before `---`): `raag <name>` (required), `sa <note-name>` (optional), `tempo <seconds>` (optional),
+  `taal <name>` (optional, stretch).
+- **Body** (after `---`): notes separated by whitespace; `,` ends a phrase; `|` bar lines are ignored by the decoder
+  (visual only, used by the taal lint if enabled); `#` starts a comment to end of line; newlines are whitespace.
+- Header keys are case-insensitive; notes are case-sensitive.
+
+### 3.1 Note tokens (ASCII sargam)
+
+Twelve pitch classes, semitones above Sa:
+
+| Token | Name | Semitones |
+| --- | --- | --- |
+| `S` | Sa | 0 |
+| `r` | komal Re | 1 |
+| `R` | shuddha Re | 2 |
+| `g` | komal Ga | 3 |
+| `G` | shuddha Ga | 4 |
+| `m` | shuddha Ma | 5 |
+| `M` | tivra Ma | 6 |
+| `P` | Pa | 7 |
+| `d` | komal Dha | 8 |
+| `D` | shuddha Dha | 9 |
+| `n` | komal Ni | 10 |
+| `N` | shuddha Ni | 11 |
+
+Octave marks: prefix `.` = mandra (lower), no mark = madhya (middle), suffix `'` = taar (upper).
+Examples: `.N` (lower Ni), `S` (middle Sa), `S'` (upper Sa). Only these three octaves are valid; anything else
+(e.g. `..S`, `S''`) is a lexer error.
+
+Note: `S` and `P` have no komal/tivra variants; `s`, `p` are invalid tokens (error with hint).
+
+## 4. Ragas (v1 set)
+
+Each raga defines an **aaroh** scale and an **avroh** scale (as pitch classes, ascending order within an octave).
+v1 ships only **symmetric** ragas (aaroh = avroh), which keeps the decoder simple. Asymmetric ragas are Tier 3.
+
+| Raga | Notes (pitch classes) | Size | Character (for README) |
+| --- | --- | --- | --- |
+| `bhupali` | S R G P D | 5 | Pentatonic, bright, evening |
+| `malkauns` | S g m d n | 5 | Pentatonic, deep, late night |
+| `yaman` | S R G M P D N | 7 | Full scale with tivra Ma, evening (simplified: aaroh = avroh) |
+| `bhairav` | S r G m P d N | 7 | Full scale, komal Re & Dha, dawn |
+| `khamaj` *(Tier 3)* | aaroh S G m P D N · avroh S' n D P m G R S | asym | Shows direction-dependent grammar |
+
+Ragas live in `sargam/ragas.py` as data (dataclass `Raga(name, aaroh: tuple[int], avroh: tuple[int], ...)`).
+Adding a raga = adding data, not code. All ragas must have ≥ 5 notes (numbers use 5 digits, §6.2).
+
+**Honesty note for README:** real ragas have richer rules (characteristic phrases, emphasised notes, ornaments).
+Sargam models the note set and direction rules only — say so.
+
+## 5. Grammar (the "besur" rules)
+
+Checked per phrase, left to right, in `grammar.py`. Errors are `BesurError` with line, col, hint.
+
+1. **Varjit swar:** a note whose pitch class is not in the raga at all.
+   → `besur: 'M' (tivra Ma) is not in Raag Bhupali. Nearest allowed: 'G' or 'P'.`
+2. **Direction rule (symmetric ragas: covered by rule 1; asymmetric ragas, Tier 3):** when moving up, both notes
+   must be in the aaroh; when moving down, in the avroh.
+   → `besur: 'n' cannot be used ascending in Raag Khamaj (aaroh uses 'N').`
+3. **Leap limit:** a step larger than 4 scale degrees within a phrase is an error.
+   → `besur: leap of 6 degrees from 'S' to 'D''. Sargam allows at most 4 — split the phrase.`
+4. **Range:** notes must lie within mandra Sa … taar Ni (three octaves). Lexer enforces marks.
+
+Grammar does **not** apply across a `,` (a phrase boundary is a breath; the next phrase may start anywhere).
+
+## 6. Semantics
+
+### 6.1 Positions and steps
+
+For a raga with scale `[p0, p1, …, pk-1]` (pitch classes ascending, `p0 = 0`), a note with pitch class `pc` and
+octave `o ∈ {-1, 0, +1}` has **position** `o * k + index_of(pc)`.
+The **step** between two notes = `position(b) - position(a)` (in scale degrees, not semitones).
+
+Example (Bhupali, k = 5): `S`=0, `R`=1, `G`=2, `P`=3, `D`=4, `S'`=5, `.D`=-1.
+`S → G` is step +2. `G → .D` is step -3.
+
+### 6.2 Phrases → instructions
+
+Each phrase is exactly one instruction. Let the phrase notes be `n0 n1 n2 …`, `s1 = step(n0, n1)`,
+`s2 = step(n1, n2)`.
+
+**Single-note phrase:** `NOP` (useful as a musical rest-like filler).
+
+**Head with s1 ≠ 0:**
+
+| s1 | Op | Stack effect | Notes |
+| --- | --- | --- | --- |
+| +1 | `PUSH n` | → n | Operand = notes `n2…` as base-5 digits (§6.3). No digits → push 0. |
+| -1 | `POP` | a → | |
+| +2 | `ADD` | a b → a+b | |
+| -2 | `SUB` | a b → a-b | |
+| +3 | `MUL` | a b → a*b | |
+| -3 | `DIV` | a b → a//b | Floor division; b = 0 → runtime error |
+| +4 | `LOOP` | | If top of stack is 0, jump past the matching `END` (does not pop) |
+| -4 | `END` | | If top of stack is not 0, jump back to the matching `LOOP` (does not pop) |
+
+Phrases with s1 ≠ 0 other than `PUSH` must have exactly 2 notes; extra notes are an error
+(`'ADD' takes no operand — remove 'G P' or start a new phrase`).
+
+**Head with s1 = 0 (repeated first note)** — opcode from `s2`:
+
+| s1, s2 | Op | Stack effect | Notes |
+| --- | --- | --- | --- |
+| 0, +1 | `DUP` | a → a a | |
+| 0, -1 | `SWAP` | a b → b a | |
+| 0, +2 | `OVER` | a b → a b a | |
+| 0, -2 | `MOD` | a b → a mod b | Python semantics; b = 0 → runtime error |
+| 0, +3 | `OUTC` | a → | Print `chr(a)`; a outside 0..0x10FFFF → runtime error |
+| 0, -3 | `OUTN` | a → | Print a as decimal (no newline) |
+| 0, +4 | `STORE` | v addr → | `mem[addr] = v` (mem is a dict, default 0) |
+| 0, -4 | `LOAD` | addr → v | `v = mem[addr]` |
+| 0, 0 | `INC` | → c | Read one char from stdin, push its code point, or -1 at EOF |
+
+Three-note `s1 = 0` phrases only (4+ notes → error).
+
+**Brackets:** `LOOP`/`END` must balance across the program → checked before execution
+(`unmatched LOOP at line 3, col 7`). A loop is a `while top != 0` loop. An `if` is built in the assembler
+(§8) with the standard pattern.
+
+### 6.3 Numbers (base 5, "pentatonic digits")
+
+Digit value of a note = its **index within the octave** in the raga scale (`index_of(pc)`), must be 0–4.
+In 7-note ragas, the 6th and 7th notes (e.g. Yaman `D`, `N`) are not digits → error
+(`'D' is not a digit in Raag Yaman — digits are S R G M P (0–4)`). Octave marks are ignored for digit value.
+Most significant digit first. Negative numbers: push then subtract from 0 (assembler handles it).
+
+Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phrase: `S R G D G` (head `S→R` = +1 = PUSH).
+
+### 6.4 Virtual machine (`vm.py`)
+
+- Unbounded integer stack (Python ints), dict memory, instruction pointer, output buffer, input stream.
+- `--max-steps N` (default 10,000,000) → `RuntimeLimitError` instead of hanging.
+- Runtime errors (`StackUnderflow`, `DivisionByZero`, `InvalidChar`) carry the **source position of the phrase**
+  that failed, so the CLI can underline the exact notes.
+- Pure and deterministic; I/O injected (testable).
+
+## 7. Audio format (`audio/synth.py`, `audio/transcribe.py`)
+
+### 7.1 Rendering (`sargam play`)
+
+- WAV, 44,100 Hz, 16-bit, **stereo**: **left = melody**, **right = tanpura drone** (Sa, Pa, upper Sa, slow pluck
+  cycle). Listeners hear both; the transcriber reads only the left channel, so the drone never confuses pitch
+  detection. (Document this trick in the README — it is a nice design decision.)
+- Tuning: 12-tone equal temperament relative to `sa` (default C#4 = 277.18 Hz). Just intonation is a stretch.
+- **Calibration prelude:** every recording starts with the raga's aaroh from `S` to `S'`, then a 0.6 s rest — as a
+  performer would announce the raga. The transcriber uses it to find the tonic and identify the raga, so
+  `sargam listen file.wav` needs no flags.
+- Each note: `tempo` seconds (default 0.20). Timbre: additive harmonics (harmonium-like) with short attack/release.
+- **Articulation gap:** every note ends with a 25 ms near-silence, so repeated notes (`S S P`) stay distinguishable.
+- Phrase boundary `,` = 0.20 s rest (≥ 4× articulation gap, so the two never get confused).
+- Deterministic output (no randomness, or fixed seed).
+
+### 7.2 Transcription (`sargam listen`)
+
+1. Read WAV (mono or stereo; resample-free: support 22.05/44.1/48 kHz by parameterising frame sizes).
+2. Take the left channel (or the only channel).
+3. Frame-wise pitch with **YIN** (numpy): frame 2048, hop 256 at 44.1 kHz (scale with sample rate).
+4. Energy envelope → segments: silence ≥ 120 ms = phrase boundary; short dips (articulation gaps) = note boundary.
+5. Per segment: median f0 → semitones relative to the calibrated Sa → pitch class + octave.
+6. First phrase = calibration: estimate Sa (lowest note), match the note set against known ragas → raga.
+7. Emit `.sargam` source in canonical formatting (§7.3); optionally run it.
+
+Errors: empty/silent file, too short, corrupt WAV, unknown raga in the prelude, unstable pitch → `AudioError`
+with a clear message (never a traceback).
+
+### 7.3 Canonical source format
+
+So the round trip can be byte-for-byte: header lines `raag <name>`, `sa <note>`, `tempo <s>` in that order, `---`,
+then one phrase per line, notes separated by single spaces, each phrase ending with ` ,`. No comments.
+`sargam fmt` (Tier 2) rewrites any source to canonical form; round-trip tests compare canonical forms.
+
+## 8. Assembler (`.sasm` → `.sargam`)
+
+Humans and examples write `.sasm`; `sargam compose` turns it into notes for any chosen raga.
+
+```
+# hello.sasm
+print "Hello, World!\n"     # macro: pushes and outputs each char
+push 3
+loop                        # while top != 0
+  dup outn
+  push 1 sub
+end
+pop
+```
+
+- One instruction per token group; mnemonics = lowercase op names from §6.2.
+- Macros: `print "..."`, `if` … `endif` (pattern: `dup loop … push 0 end pop` variant — define precisely during
+  implementation and document), `neg`.
+- **Note choice:** for each instruction the composer picks a start note so that (a) all notes stay within range,
+  (b) grammar holds, (c) the melody moves smoothly (prefer starting near the previous phrase's last note).
+  This is where the music gets its shape — worth some care, and it's a talking point in the README.
+- The same `.sasm` compiles to every raga → "Hello World in four ragas" demo.
+
+## 9. Brainfuck translator (`sargam bf`) — Turing-completeness proof
+
+Map BF onto Sargam via the assembler: tape in `mem`, data pointer stored at a reserved address (e.g. -1).
+`> < + - . , [ ]` become short `.sasm` sequences. Test: classic BF hello world and a BF program that echoes input.
+
+## 10. CLI and package layout
+
+```
+sargam run <file> [--max-steps N] [--input FILE]
+sargam check <file>
+sargam explain <file>                 # table: line:col | notes | steps | instruction | stack after
+sargam play <file> -o out.wav [--tempo s] [--sa C#4]
+sargam listen <wav> [--run] [-o out.sargam]
+sargam compose <file.sasm> --raag <name> -o <file.sargam>
+sargam bf <file.bf> --raag <name> -o <file.sargam>
+sargam fmt <file>                     # Tier 2
+sargam ragas                          # list ragas with their notes
+```
+
+Exit codes: 0 ok, 1 Sargam error (grammar/runtime/audio), 2 usage error.
+
+```
+sargam/
+  __init__.py
+  cli.py          # argparse; catches SargamError and prints friendly messages
+  errors.py       # SargamError, LexError, BesurError, RuntimeError subclasses, AudioError
+  ragas.py        # Raga dataclass + registry
+  lexer.py        # text -> Header + list[Phrase(list[Note])], with positions
+  grammar.py      # besur checks
+  decoder.py      # Phrase -> Instruction (with source span)
+  vm.py           # executes instructions
+  assembler.py    # .sasm -> notes (composer)
+  bf.py           # brainfuck -> .sasm
+  explain.py      # annotated listing
+  formatter.py    # canonical source (needed by listen + round trip)
+  audio/
+    synth.py      # render
+    transcribe.py # pitch detection + segmentation + raga identification
+examples/         # *.sasm sources, generated *.sargam per raga, expected *.out
+tests/
+```
+
+## 11. Testing strategy
+
+| Layer | Tests |
+| --- | --- |
+| Lexer | every token, octave marks, comments, bad tokens (`s`, `X`, `..S`, `S''`), empty file, missing header/raag |
+| Grammar | varjit swar per raga, leap limit, range, hint text |
+| Decoder | every opcode in every raga; operand rules; digit errors |
+| VM | every op; underflow; div/mod by zero; invalid char; max-steps; loops nested |
+| Assembler | every mnemonic and macro; same program → same output in all ragas |
+| BF | hello world, echo, nested loops |
+| Golden | every example: `run` output == `.out` file |
+| Round trip | every example: play → listen → identical canonical source → identical output |
+| Robustness (slow) | white noise at 30 dB SNR, tempo 0.12–0.4 s, 22.05/48 kHz, mono export |
+| Fuzz-ish | random note sequences never crash: result is valid output or a `SargamError` |
+| CLI | each subcommand, exit codes, bad paths |
+
+## 12. Open design questions (decide in the first hours)
+
+1. Exact `if`/`endif` macro expansion (must be stack-neutral and documented).
+2. Whether `tempo`/`sa` header must survive the round trip exactly (yes if canonical format includes them —
+   transcriber must estimate tempo; acceptable to round to 0.01 s).
+3. Whether raga identification from the prelude is unique for the v1 set (Bhupali ⊂ Yaman as note sets — the
+   prelude plays the *full aaroh*, so the count of notes disambiguates).
+4. Taal lint design (Tier 3).
