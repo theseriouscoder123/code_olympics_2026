@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sargam.assembler import compose_source
+from sargam.bf import bf_to_sasm
 from sargam.ragas import get_raga
 
 EXAMPLES_DIR = Path(__file__).resolve().parent
@@ -21,6 +22,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "fizzbuzz": ("yaman",),
     "fibonacci": ("bhairav",),
     "cat": ("bhupali",),
+    "bf_hello": ("bhairav",),  # from bf_hello.bf: Brainfuck translated into a raga
 }
 
 
@@ -28,10 +30,17 @@ def generated_files() -> dict[Path, str]:
     """Map each example .sargam path to the text the composer produces for it."""
     files = {}
     for name, ragas in EXAMPLES.items():
-        sasm = (EXAMPLES_DIR / f"{name}.sasm").read_text(encoding="utf-8")
+        sasm = _sasm_source(name)
         for raga in ragas:
             files[EXAMPLES_DIR / f"{name}_{raga}.sargam"] = compose_source(sasm, get_raga(raga))
     return files
+
+
+def _sasm_source(name: str) -> str:
+    bf_file = EXAMPLES_DIR / f"{name}.bf"
+    if bf_file.exists():
+        return bf_to_sasm(bf_file.read_text(encoding="utf-8"))
+    return (EXAMPLES_DIR / f"{name}.sasm").read_text(encoding="utf-8")
 
 
 def main() -> None:

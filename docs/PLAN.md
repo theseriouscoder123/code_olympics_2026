@@ -18,7 +18,7 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [ ] README v1 (pitch, why it exists, glossary, quick start, language reference, limitations, AI usage)
 
 ### Tier 2 — depth (this is what wins Discipline Mastery)
-- [ ] Brainfuck translator + BF hello world / echo tests (Turing-completeness proof)
+- [x] Brainfuck translator + BF hello world / echo tests (Turing-completeness proof)
 - [x] Robustness tests: noise 30 dB SNR, tempo range, 22.05/48 kHz, mono
 - [x] `sargam fmt` (canonical formatter)
 - [ ] Composer polish: smoother melodies (fewer leaps, stays near madhya saptak)

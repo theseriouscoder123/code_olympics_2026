@@ -86,6 +86,12 @@ class AssemblyError(SargamError):
     kind = "assembly error"
 
 
+class TranslationError(SargamError):
+    """A Brainfuck source that cannot be translated (unbalanced brackets)."""
+
+    kind = "brainfuck error"
+
+
 class SargamRuntimeError(SargamError):
     """A fault while the program runs; carries the position of the phrase that failed."""
 

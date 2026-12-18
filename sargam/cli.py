@@ -16,6 +16,7 @@ from sargam.assembler import compose_source
 from sargam.audio.synth import render
 from sargam.audio.transcribe import transcribe_text
 from sargam.audio.wavfile import write_wav
+from sargam.bf import bf_to_sasm
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
 from sargam.explain import listing, trace
@@ -96,15 +97,32 @@ def write_text(path: str, text: str) -> None:
 
 
 def cmd_compose(args: argparse.Namespace) -> int:
+    _compose_and_write(read_source(args.file), args)
+    return 0
+
+
+def cmd_bf(args: argparse.Namespace) -> int:
+    sasm = bf_to_sasm(read_source(args.file))
+    if args.sasm:
+        write_source_to_stdout(sasm)
+        return 0
+    try:
+        _compose_and_write(sasm, args)
+    except SargamError as err:
+        # The generated .sasm is ours, so its line numbers mean nothing to the user.
+        raise SargamError(f"cannot compose the translation: {err.message}") from None
+    return 0
+
+
+def _compose_and_write(sasm: str, args: argparse.Namespace) -> None:
     raga = get_raga(args.raag)
     sa = parse_sa(args.sa) if args.sa else DEFAULT_SA
     tempo = parse_tempo(args.tempo) if args.tempo else DEFAULT_TEMPO
-    text = compose_source(read_source(args.file), raga, sa=sa, tempo=tempo)
+    text = compose_source(sasm, raga, sa=sa, tempo=tempo)
     if args.output:
         write_text(args.output, text)
     else:
         write_source_to_stdout(text)
-    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -210,11 +228,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     compose = commands.add_parser("compose", help="compose a .sasm program into notes of a raga")
     compose.add_argument("file", help="a .sasm assembly file")
-    compose.add_argument("--raag", required=True, choices=sorted(RAGAS), help="the raga to use")
-    compose.add_argument("--sa", metavar="NOTE", help=f"tonic for audio (default {DEFAULT_SA})")
-    compose.add_argument("--tempo", metavar="SEC", help=f"seconds per note ({DEFAULT_TEMPO})")
-    compose.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
+    _add_compose_options(compose)
     compose.set_defaults(handler=cmd_compose)
+
+    bf = commands.add_parser("bf", help="translate Brainfuck into a raga")
+    bf.add_argument("file", help="a Brainfuck source file")
+    _add_compose_options(bf)
+    bf.add_argument("--sasm", action="store_true", help="print the intermediate .sasm instead")
+    bf.set_defaults(handler=cmd_bf)
 
     play = commands.add_parser("play", help="render a program as music (WAV)")
     play.add_argument("file", help="a .sargam source file")
@@ -235,6 +256,13 @@ def build_parser() -> argparse.ArgumentParser:
     _add_run_options(run)
     run.set_defaults(handler=cmd_run)
     return parser
+
+
+def _add_compose_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--raag", required=True, choices=sorted(RAGAS), help="the raga to use")
+    command.add_argument("--sa", metavar="NOTE", help=f"tonic for audio (default {DEFAULT_SA})")
+    command.add_argument("--tempo", metavar="SEC", help=f"seconds per note ({DEFAULT_TEMPO})")
+    command.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
 
 
 def _add_run_options(command: argparse.ArgumentParser) -> None:

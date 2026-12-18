@@ -277,8 +277,24 @@ Examples are `examples/<name>.sasm`, composed by `examples/generate.py` (`make e
 
 ## 9. Brainfuck translator (`sargam bf`) — Turing-completeness proof
 
-Map BF onto Sargam via the assembler: tape in `mem`, data pointer stored at a reserved address (e.g. -1).
-`> < + - . , [ ]` become short `.sasm` sequences. Test: classic BF hello world and a BF program that echoes input.
+`sargam bf prog.bf --raag <name>` translates Brainfuck to `.sasm` (`--sasm` shows it) and composes it.
+Dialect: 8-bit wrapping cells, unbounded tape in both directions, `,` stores 0 at end of input, every
+non-command character is a comment. Unbalanced brackets are `TranslationError`s at their `.bf` position.
+
+The data pointer stays on the stack (its only value between commands); cells live in memory at the pointer's
+address. Runs of `+ - < >` collapse into one step. Expansions:
+
+| BF | `.sasm` |
+| --- | --- |
+| `>`×n / `<`×n | `push n add` / `push n sub` |
+| `+`×n / `-`×n | `dup load push n add\|sub push 256 mod over store` |
+| `.` | `dup load outc` |
+| `,` | `read dup push -1 eq add over store` |
+| `[` / `]` | `dup load loop pop` / `dup load end pop` |
+
+Tests: fixed programs (hello, echo, nested loops, wrap, left tape) in every raga, plus 80 seeded random
+programs whose output must equal a reference Brainfuck interpreter's. `examples/bf_hello.bf` is composed into
+Raag Bhairav and round-trips through audio like every other example.
 
 ## 10. CLI and package layout
 
