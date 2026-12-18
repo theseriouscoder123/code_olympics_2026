@@ -15,7 +15,7 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [x] `sargam listen` with raga + tonic identification; **round trip byte-for-byte on every example**
 - [x] `sargam explain`, `sargam check`, `sargam ragas`
 - [ ] CLI never shows a traceback for bad input
-- [ ] README v1 (pitch, why it exists, glossary, quick start, language reference, limitations, AI usage)
+- [x] README v1 (pitch, why it exists, glossary, quick start, language reference, limitations, AI usage)
 
 ### Tier 2 — depth (this is what wins Discipline Mastery)
 - [x] Brainfuck translator + BF hello world / echo tests (Turing-completeness proof)

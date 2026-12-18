@@ -1,18 +1,306 @@
 # Sargam
 
-> A programming language where every program is a raga — and a wrong note is a bug.
+> **A programming language where every program is a raga — and a wrong note is a bug.**
 
-**Code Olympics Winter Championship 2026 — Freestyle lane.**
+**Code Olympics Winter Championship 2026 · Freestyle lane**
 
-Work in progress during the 72-hour build window. Full README (why it exists, glossary, quick start, language
-reference, design decisions, limitations, AI usage) lands before submission.
+```console
+$ sargam play examples/hello_yaman.sargam -o hello.wav     # the program, performed
+wrote hello.wav: 30.8 s, Raag Yaman, Sa = C#4
+
+$ sargam listen hello.wav --run                             # the recording, executed
+heard Raag Yaman, Sa = C#4, tempo 0.2 s, 28 phrases
+Hello, World!
+```
+
+That WAV file *is* the program. Sargam renders source code as Indian classical music (a melody over a
+tanpura drone), and can listen to that recording, rebuild the **exact** source byte for byte, and run it.
+
+---
+
+## Why it exists
+
+Programming languages borrow their grammar from mathematics and English. Indian classical music has had a
+grammar of its own for centuries: a **raga** says which notes may be sung and how a melody may move, and a
+note outside the raga is *besur*, wrong. That is exactly what a syntax error is.
+
+Sargam takes that seriously:
+
+- **The raga is the grammar.** Every program declares a raga. A note outside it is a compile error with a
+  line, a column and a suggested fix, just like a typo in any other language.
+- **Meaning lives in movement, not in pitch.** Instructions come from the *steps* a melody takes along the
+  raga's own scale. So a program means the same thing in any key, as a song does.
+- **A program can be performed and heard back.** The audio is not a gimmick bolted on: the recording is
+  designed so a computer can transcribe it perfectly, which makes the round trip a proof, not a demo.
+- **It is a real language.** A stack machine with loops, memory and I/O, an assembler that composes melodies,
+  and a Brainfuck translator that shows any computation can be written as a raga.
+
+It exists because nobody asked for it, and because "a wrong note is a bug" turned out to be literally true.
+
+---
 
 ## Quick start
 
+Needs Python 3.11+ (the only runtime dependency is numpy).
+
 ```bash
-make install
-make test
-sargam ragas
+git clone <this repo> && cd Sargam
+make install          # pip install -e ".[dev]"
+make test             # about 400 tests, ~20 s
+make roundtrip        # every example: play -> listen -> byte-identical source -> same output
 ```
 
-The language specification is in [docs/SPEC.md](docs/SPEC.md).
+No `make` (e.g. plain Windows)? Use `pip install -e ".[dev]"` and `python -m pytest -q`.
+
+Then try:
+
+```bash
+sargam ragas                                         # the four ragas and their notes
+sargam run examples/fizzbuzz_yaman.sargam            # FizzBuzz, written as Raag Yaman
+sargam explain examples/countdown_malkauns.sargam    # how each phrase becomes an instruction
+sargam play examples/hello_bhupali.sargam -o hello.wav && sargam listen hello.wav --run
+echo "any text" | sargam run examples/cat_bhupali.sargam
+sargam bf examples/bf_hello.bf --raag yaman -o bf.sargam && sargam run bf.sargam
+```
+
+---
+
+## Sargam in two minutes
+
+### Notes (*swaras*)
+
+| Token | `S` | `r` | `R` | `g` | `G` | `m` | `M` | `P` | `d` | `D` | `n` | `N` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Name | Sa | komal Re | Re | komal Ga | Ga | Ma | tivra Ma | Pa | komal Dha | Dha | komal Ni | Ni |
+| Semitones above Sa | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+
+Sa is the tonic (think "do"). Lowercase means *komal* (flat), `M` is *tivra* (sharp) Ma. A prefix `.` is the
+lower octave, a suffix `'` the upper one: `.N S R G S'`.
+
+### Ragas
+
+A raga is, roughly, **a scale with rules**. If you play only the black keys of a piano you are close to Raag
+Bhupali. Sargam ships four:
+
+| Raga | Notes | Character |
+| --- | --- | --- |
+| `bhupali` | S R G P D | pentatonic, bright and serene; evening |
+| `malkauns` | S g m d n | pentatonic, deep and meditative; late night |
+| `yaman` | S R G M P D N | all seven notes with tivra Ma; romantic, evening |
+| `bhairav` | S r G m P d N | komal Re and komal Dha; solemn, dawn |
+
+### A program
+
+```text
+raag bhupali          # the raga is the grammar
+sa C#4                # tonic used when the program is played (any key works)
+tempo 0.2             # seconds per note when played
+---
+S R G D G ,           # each phrase, ended by ',', is one instruction
+R R D ,
+```
+
+### Besur: the raga's syntax errors
+
+```console
+$ sargam check typo.sargam
+besur: 'M' (tivra Ma) is not in Raag Bhupali
+  --> typo.sargam:4:5
+   |
+ 4 | G G M ,
+   |     ^
+  = hint: nearest allowed: 'G' or 'P'. Raag Bhupali uses S R G P D
+```
+
+Two rules make a note besur: it is not in the raga (*varjit swar*), or it leaps more than 4 scale degrees
+from the previous note in the phrase (a singer would need a breath, so start a new phrase).
+
+### Instructions come from movement
+
+Positions are counted **along the raga's own scale**, not in semitones: in Bhupali, `S R G P D` are degrees
+0–4 and `S'` is 5. The *step* between two notes is the difference in degrees. The first step of a phrase
+picks the instruction:
+
+| First step | +1 | −1 | +2 | −2 | +3 | −3 | +4 | −4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Instruction | `push n` | `pop` | `add` | `sub` | `mul` | `div` | `loop` | `end` |
+
+If the first two notes are the same, the *second* step picks:
+
+| Second step | +1 | −1 | +2 | −2 | +3 | −3 | +4 | −4 | 0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Instruction | `dup` | `swap` | `over` | `mod` | `outc` | `outn` | `store` | `load` | `read` |
+
+A one-note phrase is `nop`. `push` reads the notes after its first two as **base-5 digits** (a note's digit
+is its scale degree, so every raga can spell 0–4): `S R G D G` = push, digits G D G = 2 4 2 = 72 = `'H'`.
+`loop` … `end` repeat while the top of the stack is non-zero.
+
+Because steps are measured in the raga's own degrees, `S S P` in Bhupali and `S S d` in Malkauns are the
+same instruction (`outc`): up three degrees after a repeat, and the same program can be written in any raga, in any key.
+
+`sargam explain` shows the mapping for any file, and `--trace` runs it showing the stack:
+
+```console
+$ sargam explain examples/countdown_malkauns.sargam
+Raag Malkauns (S g m d n), 28 phrases
+
+where  notes        steps        instruction
+-----  -----------  -----------  --------------------------------------
+5:1    S g m S      +1 +1 -2     push 10    # base-5 digits 2 0
+6:1    S n          +4           loop    # while top != 0
+7:1    d d n        0 +1           dup
+8:1    n n g        0 -3           outn
+```
+
+---
+
+## Writing programs: the assembler and composer
+
+Writing notes by hand is fun once. For real programs, write readable stack assembly (`.sasm`) and let
+`sargam compose` turn it into a melody in any raga:
+
+```text
+# fizzbuzz.sasm (excerpt)
+push 1 set n
+push 30
+loop
+  get n push 15 mod not
+  if print "FizzBuzz" else ... endif
+  ...
+end
+```
+
+```bash
+sargam compose examples/fizzbuzz.sasm --raag malkauns -o fizzbuzz_malkauns.sargam
+```
+
+Macros: `print "text"`, `push -7`, `push 'A'`, `neg`, `not`, `eq`, named variables `set x` / `get x`, and
+`if … else … endif`. They all expand to plain instructions (see [docs/SPEC.md §8](docs/SPEC.md)).
+
+An instruction only fixes the *shape* of a phrase (its steps), so the composer chooses where each phrase
+starts. It picks the start closest to where the previous phrase ended and prefers the middle octave, so the
+result moves like a melody instead of jumping around, and it is grammatical by construction.
+
+## Turing completeness: Brainfuck in a raga
+
+`sargam bf` translates any Brainfuck program into Sargam (via the assembler), so any computation can be
+performed as a raga. The data pointer stays on the stack, tape cells live in memory, cells wrap at 8 bits.
+
+```bash
+sargam bf examples/bf_hello.bf --raag bhairav -o bf_hello.sargam
+sargam run bf_hello.sargam          # Hello, World!
+```
+
+Beyond the fixed examples, the tests run **80 random Brainfuck programs** through Sargam in random ragas and
+check that the output matches an independent reference interpreter.
+
+---
+
+## The audio round trip
+
+```mermaid
+flowchart LR
+    A[".sargam source"] -->|sargam play| B["stereo WAV<br/>melody + tanpura"]
+    B -->|sargam listen| C["recovered source<br/>(byte-identical)"]
+    C -->|sargam run| D["same output"]
+```
+
+The recording is designed to be read back exactly:
+
+- **Stereo split.** The melody is on the left channel and the tanpura drone on the right. You hear both; the
+  transcriber reads only the left, so the drone can never be mistaken for a note.
+- **The performer announces the raga.** Every recording opens with the raga's ascending scale (*aaroh*) from Sa
+  to upper Sa. From it, `listen` learns the tonic, which raga it is and the tempo, so it needs no options.
+- **Articulation.** Every note ends in 25 ms of silence (so `S S P` stays three notes) and every phrase in
+  200 ms (so phrases can't be confused with notes).
+- **Transcription.** Loudness finds the notes; the [YIN](http://audition.ens.fr/adc/pdf/2002_JASA_YIN.pdf)
+  pitch detector (implemented in numpy) measures each one; every pitch is read relative to the announced Sa.
+  The output is the one canonical spelling of the program, so the comparison is byte for byte.
+
+Tested: every example; tonics from C3 to B4; tempos 0.1–0.4 s per note; 16, 22.05, 44.1 and 48 kHz; 8/24/32-bit
+files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and melody-only mono exports.
+
+---
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `sargam run FILE [--input F] [--max-steps N]` | run a program (stdin is read only if the program reads input) |
+| `sargam check FILE` | grammar and decoding only |
+| `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
+| `sargam fmt FILE [-w]` | rewrite in canonical form |
+| `sargam compose FILE.sasm --raag R [-o F]` | compose assembly into a raga |
+| `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
+| `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
+| `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
+| `sargam ragas` | list the ragas |
+
+Exit codes: 0 ok, 1 Sargam error (always a message with a location, never a traceback), 2 bad usage.
+
+---
+
+## Design decisions
+
+- **Grammar from music, semantics from movement.** Using pitch directly would tie a program to a key. Using
+  steps along the raga's scale makes programs transposable and lets one program exist in every raga.
+- **Base-5 numbers.** Every raga has at least five notes, so five digits keeps numbers spellable everywhere.
+- **Leaps of at most 4 degrees.** It is a real melodic constraint, and also exactly the largest step the
+  instruction set uses, so every instruction is singable in every raga.
+- **One canonical text per program.** It is what makes "byte for byte" a meaningful claim, and `sargam fmt`
+  gives humans the same normal form.
+- **The drone on its own channel, and a calibration prelude.** The two decisions that make transcription
+  exact instead of approximate.
+- **Errors teach.** Every error says what is wrong, where (with a caret), and what would fix it.
+- **numpy only.** Pitch detection, synthesis and WAV handling are written from scratch on numpy and the
+  standard library, so a fresh clone installs in seconds.
+
+Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision made during the build.
+
+## Testing
+
+`make test` runs ~400 tests in about 20 seconds: every token, grammar rule and instruction in every raga;
+every assembler macro; golden output for every example; the audio round trip for every example; Brainfuck
+differential tests; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
+huge numbers, infinite loops). `make test-all` adds the slower audio robustness tests.
+
+## Known limitations
+
+- **Ragas are simplified.** Real ragas also have characteristic phrases (*pakad*), emphasised notes and
+  ornaments (*meend*, *gamak*). Sargam models the note set and leap limits only, and ships four symmetric
+  ragas (the same notes up and down).
+- **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices glide between
+  notes and drift in pitch.
+- **A mono mix of melody and drone can't be transcribed.** When the melody plays Sa, the drone's lower Sa
+  makes it read an octave low. It fails with a clear error, never with wrong source; keep the file stereo (or
+  export the melody channel alone).
+- **Programs are long as music.** Each instruction is a phrase, so Hello World is about 30 seconds.
+
+## Prior art
+
+Music has met programming before: [Velato](https://esolangs.org/wiki/Velato) uses MIDI files as source, and
+Swarupa and SoundCheck are notations and tools for exploring raga structure. Prāsa is an esolang built on Telugu
+poetic metre. As far as we found, none uses a raga's rules as a language's grammar, or round-trips programs
+through audio.
+
+## AI usage
+
+This project was built with **Claude Code** (Anthropic's AI coding assistant) as the main implementer, during
+the hackathon window. The human team member chose the idea, set the scope and priorities, reviewed and
+validated the plan and decisions, and is able to explain every part of the code. Claude wrote the
+implementation, the tests and the documentation, and made detailed design decisions, all of which are recorded
+in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by step.
+
+## Project layout
+
+```text
+sargam/        lexer, grammar, decoder, vm, assembler, bf, explain, formatter, cli
+sargam/audio/  synth (play), transcribe (listen), wavfile
+examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
+tests/         pytest suite
+docs/          SPEC.md (language reference), PLAN.md, CONTEXT.md
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
