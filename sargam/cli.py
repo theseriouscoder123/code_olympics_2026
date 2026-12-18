@@ -14,6 +14,7 @@ from sargam import __version__
 from sargam.assembler import compose_source
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
+from sargam.explain import listing, trace
 from sargam.formatter import canonical
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
 from sargam.pitch import DEFAULT_SA
@@ -49,6 +50,17 @@ def cmd_check(args: argparse.Namespace) -> int:
     program = parse(read_source(args.file))
     instructions = decode(program)
     print(f"ok: {len(instructions)} phrases in {program.header.raga.title}, no besur notes")
+    return 0
+
+
+def cmd_explain(args: argparse.Namespace) -> int:
+    program = parse(read_source(args.file))
+    instructions = decode(program)
+    if args.trace:
+        input_text = read_source(args.input) if args.input else ""
+        print(trace(instructions, input_text=input_text, limit=args.steps))
+    else:
+        print(listing(program, instructions))
     return 0
 
 
@@ -122,6 +134,15 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="check a program's notation and grammar")
     check.add_argument("file", help="a .sargam source file")
     check.set_defaults(handler=cmd_check)
+
+    explain = commands.add_parser("explain", help="show how each phrase becomes an instruction")
+    explain.add_argument("file", help="a .sargam source file")
+    explain.add_argument("--trace", action="store_true", help="run it and show the stack per step")
+    explain.add_argument("--input", metavar="FILE", help="input text for --trace")
+    explain.add_argument(
+        "--steps", type=_positive_int, default=200, metavar="N", help="steps to trace (200)"
+    )
+    explain.set_defaults(handler=cmd_explain)
 
     fmt = commands.add_parser("fmt", help="rewrite a program in canonical form")
     fmt.add_argument("file", help="a .sargam source file")
