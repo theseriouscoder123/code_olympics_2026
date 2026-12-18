@@ -48,7 +48,11 @@ class Raga:
     """A melodic framework used as a grammar.
 
     `aaroh` / `avroh` are the pitch classes allowed when ascending / descending, each in ascending
-    order within one octave, starting with Sa (0). v1 ragas are symmetric, so `scale` = aaroh.
+    order within one octave, starting with Sa (0). Most ragas use the same notes both ways; an
+    asymmetric raga like Khamaj skips Re going up and uses komal Ni coming down.
+
+    Positions and steps count degrees of `scale`, every note the raga uses in either direction, so
+    instructions mean the same in every raga; the grammar then checks each move's direction.
     """
 
     name: str
@@ -62,7 +66,19 @@ class Raga:
 
     @property
     def scale(self) -> tuple[int, ...]:
-        return self.aaroh
+        return tuple(sorted(set(self.aaroh) | set(self.avroh)))
+
+    @property
+    def symmetric(self) -> bool:
+        return self.aaroh == self.avroh
+
+    def allows(self, pc: int, direction: int) -> bool:
+        """Can a move in `direction` (+1 up, -1 down, 0 repeat) land on `pc`?"""
+        if direction > 0:
+            return pc in self.aaroh
+        if direction < 0:
+            return pc in self.avroh
+        return self.contains(pc)
 
     @property
     def size(self) -> int:
@@ -101,12 +117,18 @@ class Raga:
         return [below] if below == above else [below, above]
 
     def tokens(self) -> str:
-        return " ".join(SWARA_TOKENS[pc] for pc in self.scale)
+        """The notes, as a musician would list them; aaroh / avroh when they differ."""
+        if self.symmetric:
+            return " ".join(SWARA_TOKENS[pc] for pc in self.scale)
+        up = " ".join(SWARA_TOKENS[pc] for pc in self.aaroh)
+        down = " ".join(SWARA_TOKENS[pc] for pc in reversed(self.avroh))
+        return f"{up} S' / S' {down}"
 
 
-def _raga(name: str, notes: str, mood: str) -> Raga:
-    scale = tuple(TOKEN_TO_PC[token] for token in notes.split())
-    return Raga(name=name, aaroh=scale, avroh=scale, mood=mood)
+def _raga(name: str, notes: str, mood: str, down: str | None = None) -> Raga:
+    aaroh = tuple(TOKEN_TO_PC[token] for token in notes.split())
+    avroh = tuple(TOKEN_TO_PC[token] for token in down.split()) if down else aaroh
+    return Raga(name=name, aaroh=aaroh, avroh=avroh, mood=mood)
 
 
 RAGAS: dict[str, Raga] = {
@@ -116,6 +138,12 @@ RAGAS: dict[str, Raga] = {
         _raga("malkauns", "S g m d n", "pentatonic, deep and meditative; late night"),
         _raga("yaman", "S R G M P D N", "all seven notes with tivra Ma; romantic, evening"),
         _raga("bhairav", "S r G m P d N", "komal Re and komal Dha; solemn, dawn"),
+        _raga(
+            "khamaj",
+            "S G m P D N",
+            "asymmetric: no Re going up, komal Ni coming down; playful, night",
+            down="S R G m P D n",
+        ),
     )
 }
 
@@ -123,10 +151,14 @@ RAGAS: dict[str, Raga] = {
 def _validate_registry() -> None:
     # Guard the assumptions the rest of the language relies on, so a bad edit fails at import.
     for raga in RAGAS.values():
-        assert raga.scale[0] == 0, f"{raga.name}: scale must start on Sa"
-        assert list(raga.scale) == sorted(set(raga.scale)), f"{raga.name}: scale must ascend"
+        for notes in (raga.aaroh, raga.avroh):
+            assert notes[0] == 0, f"{raga.name}: aaroh and avroh must start on Sa"
+            assert list(notes) == sorted(set(notes)), f"{raga.name}: list notes low to high"
         assert raga.size >= DIGIT_BASE, f"{raga.name}: needs >= {DIGIT_BASE} notes to spell digits"
-        assert raga.aaroh == raga.avroh, f"{raga.name}: v1 supports symmetric ragas only"
+    aarohs = [raga.aaroh for raga in RAGAS.values()]
+    assert len(set(aarohs)) == len(
+        aarohs
+    ), "recordings identify a raga by its aaroh: keep them unique"
 
 
 _validate_registry()

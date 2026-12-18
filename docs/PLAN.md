@@ -25,7 +25,7 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [ ] 20–30 s demo audio clip linked in README + 2-minute demo video
 
 ### Tier 3 — stretch (only if Tier 2 is green by Sunday evening)
-- [ ] Asymmetric raga Khamaj with direction-dependent grammar
+- [x] Asymmetric raga Khamaj with direction-dependent grammar (SPEC §13 decision 18)
 - [ ] Live input: transcribe a human singing / harmonium recording (best-effort, honest accuracy numbers)
 - [ ] Taal lint (bar lines must match teentaal 4|4|4|4)
 - [ ] Just-intonation rendering option

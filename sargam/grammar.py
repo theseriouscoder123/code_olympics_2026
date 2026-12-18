@@ -1,8 +1,9 @@
 """The raga as grammar: the "besur" (off-note) checks.
 
-A program is only valid music in its raga if every note belongs to the raga and no phrase leaps
-further than a singer would in one breath. These are checked per phrase; a ',' is a breath, so the
-next phrase may start on any note.
+A program is only valid music in its raga if every note belongs to the raga, no phrase leaps
+further than a singer would in one breath, and (in asymmetric ragas such as Khamaj) every move
+lands on a note the raga uses in that direction. These are checked per phrase; a ',' is a breath,
+so the next phrase may start on any note.
 """
 
 from __future__ import annotations
@@ -43,6 +44,9 @@ def check_phrase(phrase: Phrase, raga: Raga, errors: list[SargamError] | None = 
             if abs(leap) > MAX_LEAP:
                 report(_leap_error(previous, note, leap), errors)
                 ok = False
+            elif not raga.allows(note.pc, leap):
+                report(_direction_error(note, leap, raga), errors)
+                ok = False
     return ok
 
 
@@ -54,6 +58,18 @@ def _varjit_error(note: Note, raga: Raga) -> BesurError:
         col=note.col,
         length=len(note.text),
         hint=f"nearest allowed: {options}. {raga.title} uses {raga.tokens()}",
+    )
+
+
+def _direction_error(note: Note, leap: int, raga: Raga) -> BesurError:
+    # Only asymmetric ragas get here: the note is in the raga, but not in this direction.
+    way, other = ("ascending", "from above") if leap > 0 else ("descending", "from below")
+    return BesurError(
+        f"'{SWARA_TOKENS[note.pc]}' ({SWARA_NAMES[note.pc]}) is not used {way} in {raga.title}",
+        line=note.line,
+        col=note.col,
+        length=len(note.text),
+        hint=f"reach it {other}, or start a new phrase on it. {raga.title}: {raga.tokens()}",
     )
 
 

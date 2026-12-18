@@ -74,10 +74,11 @@ Examples: `.N` (lower Ni), `S` (middle Sa), `S'` (upper Sa). Only these three oc
 
 Note: `S` and `P` have no komal/tivra variants; `s`, `p` are invalid tokens (error with hint).
 
-## 4. Ragas (v1 set)
+## 4. Ragas
 
 Each raga defines an **aaroh** scale and an **avroh** scale (as pitch classes, ascending order within an octave).
-v1 ships only **symmetric** ragas (aaroh = avroh), which keeps the decoder simple. Asymmetric ragas are Tier 3.
+Four ragas are symmetric (aaroh = avroh); Khamaj is asymmetric (see §5 rule 2 and decision 18). Positions count
+degrees of the raga's *scale*, the union of aaroh and avroh, so steps and instructions are the same in all.
 
 | Raga | Notes (pitch classes) | Size | Character (for README) |
 | --- | --- | --- | --- |
@@ -85,7 +86,7 @@ v1 ships only **symmetric** ragas (aaroh = avroh), which keeps the decoder simpl
 | `malkauns` | S g m d n | 5 | Pentatonic, deep, late night |
 | `yaman` | S R G M P D N | 7 | Full scale with tivra Ma, evening (simplified: aaroh = avroh) |
 | `bhairav` | S r G m P d N | 7 | Full scale, komal Re & Dha, dawn |
-| `khamaj` *(Tier 3)* | aaroh S G m P D N · avroh S' n D P m G R S | asym | Shows direction-dependent grammar |
+| `khamaj` | aaroh S G m P D N · avroh S' n D P m G R S | 8 (union) | Asymmetric: direction-dependent grammar |
 
 Ragas live in `sargam/ragas.py` as data (dataclass `Raga(name, aaroh: tuple[int], avroh: tuple[int], ...)`).
 Adding a raga = adding data, not code. All ragas must have ≥ 5 notes (numbers use 5 digits, §6.2).
@@ -99,9 +100,9 @@ Checked per phrase, left to right, in `grammar.py`. Errors are `BesurError` with
 
 1. **Varjit swar:** a note whose pitch class is not in the raga at all.
    → `besur: 'M' (tivra Ma) is not in Raag Bhupali. Nearest allowed: 'G' or 'P'.`
-2. **Direction rule (symmetric ragas: covered by rule 1; asymmetric ragas, Tier 3):** when moving up, both notes
-   must be in the aaroh; when moving down, in the avroh.
-   → `besur: 'n' cannot be used ascending in Raag Khamaj (aaroh uses 'N').`
+2. **Direction rule (only bites in asymmetric ragas):** a move *up* must land on an aaroh note, a move *down*
+   on an avroh note; a repeat is always fine. The note a move leaves from is not restricted.
+   → `besur: 'n' (komal Ni) is not used ascending in Raag Khamaj` (hint: reach it from above).
 3. **Leap limit:** a step larger than 4 scale degrees within a phrase is an error.
    → `besur: leap of 6 degrees from 'S' to 'D''. Sargam allows at most 4 — split the phrase.`
 4. **Range:** notes must lie within mandra Sa … taar Ni (three octaves). Lexer enforces marks.
@@ -352,7 +353,8 @@ tests/
 ## 12. Open design questions (decide in the first hours)
 
 Status: 1 resolved in §8; 2 resolved in §13 (canonical form always includes `sa` and `tempo`, tempo to
-0.01 s); 3 confirmed (the prelude plays the full aaroh with Sa lowest); 4 still open (Tier 3).
+0.01 s); 3 confirmed (the prelude plays the full aaroh with Sa lowest; the registry asserts aarohs are unique);
+4 not built (cut; Khamaj's direction rule was the Tier 3 item chosen instead).
 
 1. Exact `if`/`endif` macro expansion (must be stack-neutral and documented).
 2. Whether `tempo`/`sa` header must survive the round trip exactly (yes if canonical format includes them —
@@ -402,3 +404,9 @@ Recorded here as they are made; they override anything above that disagrees.
     so one mistake does not cascade into false errors. Header errors stop checking (no raga, no grammar).
 17. **Suggestions:** misspelled ragas, header keys (also `raga`, `tonic`, `speed`) and `.sasm`
     instructions get "did you mean"; spoken note names (`Sa`, `Re`, `dha`) get their one-letter token.
+18. **Asymmetric Raag Khamaj.** Positions count the 8-note union scale (S R G m P D n N), so decoding is
+    unchanged; the grammar adds the direction rule (§5.2). Digits are scale indices 0-4 (S R G m P) as in
+    every raga. Consequence: Re can only be reached from above, so a base-5 number with digit 0 followed by
+    digit 1 cannot be sung. The composer then pushes it as two singable numbers and adds them
+    (`push 26` → `push 25 push 1 add`; about 18% of numbers below 20,000), the way a compiler substitutes
+    instructions. The prelude plays the aaroh (S G m P D N S'), which also identifies the raga.

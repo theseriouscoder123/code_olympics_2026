@@ -39,9 +39,9 @@ HARMONICS = (1.0, 0.55, 0.35, 0.22, 0.14, 0.08)
 
 
 def prelude_positions(program: Program) -> list[tuple[int, int]]:
-    """The calibration phrase: the raga's scale from Sa up to upper Sa."""
+    """The calibration phrase: the raga's aaroh (ascending notes) from Sa up to upper Sa."""
     raga = program.header.raga
-    return [(pc, 0) for pc in raga.scale] + [(0, 1)]
+    return [(pc, 0) for pc in raga.aaroh] + [(0, 1)]
 
 
 def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:

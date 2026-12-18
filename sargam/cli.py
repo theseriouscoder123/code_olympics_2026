@@ -228,8 +228,9 @@ def cmd_fmt(args: argparse.Namespace) -> int:
 
 
 def cmd_ragas(args: argparse.Namespace) -> int:
+    width = max(len(raga.tokens()) for raga in RAGAS.values())
     for raga in RAGAS.values():
-        print(f"{raga.name:<10} {raga.tokens():<15} {raga.mood}")
+        print(f"{raga.name:<10} {raga.tokens():<{width}}  {raga.mood}")
     return 0
 
 

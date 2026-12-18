@@ -55,7 +55,7 @@ No `make` (e.g. plain Windows)? Use `pip install -e ".[dev]"` and `python -m pyt
 Then try:
 
 ```bash
-sargam ragas                                         # the four ragas and their notes
+sargam ragas                                         # the five ragas and their notes
 sargam run examples/fizzbuzz_yaman.sargam            # FizzBuzz, written as Raag Yaman
 sargam explain examples/countdown_malkauns.sargam    # how each phrase becomes an instruction
 sargam play examples/hello_bhupali.sargam -o hello.wav && sargam listen hello.wav --run
@@ -81,7 +81,7 @@ lower octave, a suffix `'` the upper one: `.N S R G S'`.
 ### Ragas
 
 A raga is, roughly, **a scale with rules**. If you play only the black keys of a piano you are close to Raag
-Bhupali. Sargam ships four:
+Bhupali. Sargam ships five:
 
 | Raga | Notes | Character |
 | --- | --- | --- |
@@ -89,6 +89,10 @@ Bhupali. Sargam ships four:
 | `malkauns` | S g m d n | pentatonic, deep and meditative; late night |
 | `yaman` | S R G M P D N | all seven notes with tivra Ma; romantic, evening |
 | `bhairav` | S r G m P d N | komal Re and komal Dha; solemn, dawn |
+| `khamaj` | up: S G m P D N S' · down: S' n D P m G R S | **asymmetric**; playful, night |
+
+Khamaj is the interesting one: it skips Re going up and uses komal Ni coming down, so in Khamaj **whether a
+note is legal depends on which direction you reach it from**. The grammar enforces that too (see below).
 
 ### A program
 
@@ -140,8 +144,28 @@ decode error: 'loop' is never closed
 Misspellings get suggestions too: `raag bhupaali` → *did you mean 'bhupali'?*, `Sa Re` → *'Sa' is 'S'*,
 `pusj 1` in assembly → *did you mean 'push'?*
 
-Two rules make a note besur: it is not in the raga (*varjit swar*), or it leaps more than 4 scale degrees
-from the previous note in the phrase (a singer would need a breath, so start a new phrase).
+Three rules make a note besur:
+
+1. it is not in the raga (*varjit swar*);
+2. it leaps more than 4 scale degrees from the previous note in the phrase (a singer would need a breath, so
+   start a new phrase);
+3. in an asymmetric raga, it is reached from the wrong direction:
+
+```console
+$ sargam check khamaj.sargam
+besur: 'R' (shuddha Re) is not used ascending in Raag Khamaj
+  --> khamaj.sargam:3:3
+   |
+ 3 | S R ,
+   |   ^
+  = hint: reach it from above, or start a new phrase on it. Raag Khamaj: S G m P D N S' / S' n D P m G R S
+
+1 problem found
+```
+
+The raga even shapes the compiled code. Re can only be reached from above, so in Khamaj a number whose base-5
+digits contain "0 then 1" (Sa then Re) cannot be sung. The composer works around it like a compiler choosing
+other instructions: `hello_khamaj.sargam` prints 'e' (101) as `push 100, push 1, add` (see `sargam disasm`).
 
 ### Instructions come from movement
 
@@ -311,7 +335,7 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 ## Testing
 
 `make test` runs about 960 tests in about 25 seconds: every token, grammar rule and instruction in every
-raga; every assembler macro; golden output for every example; disassemble → re-compose in all four ragas for
+raga; every assembler macro; golden output for every example; disassemble → re-compose in all five ragas for
 every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
 stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
 huge numbers, infinite loops). `make test-all` adds the slower audio robustness tests.
@@ -319,8 +343,8 @@ huge numbers, infinite loops). `make test-all` adds the slower audio robustness 
 ## Known limitations
 
 - **Ragas are simplified.** Real ragas also have characteristic phrases (*pakad*), emphasised notes and
-  ornaments (*meend*, *gamak*). Sargam models the note set and leap limits only, and ships four symmetric
-  ragas (the same notes up and down).
+  ornaments (*meend*, *gamak*). Sargam models the note set, direction rules and leap limits only, and
+  ships five ragas.
 - **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices glide between
   notes and drift in pitch.
 - **A mono mix of melody and drone can't be transcribed.** When the melody plays Sa, the drone's lower Sa

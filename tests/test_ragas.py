@@ -6,7 +6,7 @@ from sargam.ragas import RAGAS, get_raga, note_token
 
 
 def test_registry_has_v1_ragas():
-    assert set(RAGAS) == {"bhupali", "malkauns", "yaman", "bhairav"}
+    assert set(RAGAS) == {"bhupali", "malkauns", "yaman", "bhairav", "khamaj"}
 
 
 def test_bhupali_positions_match_spec_example():

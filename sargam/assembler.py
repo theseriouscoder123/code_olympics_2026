@@ -19,7 +19,8 @@ Macros (all expand to plain instructions, see SPEC section 8):
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 
 from sargam.decoder import OP_TO_STEPS, Op
 from sargam.errors import AssemblyError
@@ -322,7 +323,10 @@ def compose(instructions: list[AsmInstruction], raga: Raga) -> list[list[NoteSpe
     `nop`, so the cadence changes the music, not the program.
     """
     composer = _Composer(raga)
-    phrases = [composer.phrase(instruction) for instruction in instructions]
+    phrases = []
+    for instruction in instructions:
+        for singable in composer.singable(instruction):
+            phrases.append(composer.phrase(singable))
     phrases.append(composer.cadence())
     return phrases
 
@@ -338,17 +342,45 @@ class _Composer:
         """The cheapest valid phrase for `instruction`: near the last note, in the middle octave."""
         best: list[int] | None = None
         best_cost = 0
-        for start in range(self.low, self.high + 1):
-            positions = self._positions(instruction, start)
-            if positions is None:
-                continue
-            cost = abs(start - self.anchor) + 3 * sum(map(self._outside_madhya, positions))
+        for positions in self._candidates(instruction):
+            cost = abs(positions[0] - self.anchor) + 3 * sum(map(self._outside_madhya, positions))
             if best is None or cost < best_cost:
                 best, best_cost = positions, cost
-        if best is None:  # pragma: no cover - every shape fits the three-octave range
+        if best is None:  # pragma: no cover - `singable` only passes instructions that fit
             raise AssemblyError(f"cannot fit '{instruction.op.value}' in {self.raga.title}")
         self.anchor = best[-1]
         return [self.raga.note_at(position) for position in best]
+
+    def singable(self, instruction: AsmInstruction) -> list[AsmInstruction]:
+        """`instruction`, or an equivalent sequence the raga can sing.
+
+        Every shape fits a symmetric raga, but an asymmetric one can rule out a number: Khamaj only
+        reaches Re from above, so the digits 0 then 1 (Sa then Re) cannot be sung in one phrase.
+        Such a constant is pushed as two that can be sung, then added, as a compiler picks other
+        instructions when one is unavailable.
+        """
+        if next(self._candidates(instruction), None) is not None:
+            return [instruction]
+        value = instruction.operand or 0
+        for part in range(1, value):
+            pieces = [
+                replace(instruction, operand=value - part),
+                replace(instruction, operand=part),
+            ]
+            if all(next(self._candidates(piece), None) is not None for piece in pieces):
+                return [*pieces, replace(instruction, op=Op.ADD, operand=None)]
+        raise AssemblyError(  # pragma: no cover - no raga in the registry gets here
+            f"cannot sing 'push {value}' in {self.raga.title}",
+            line=instruction.line,
+            col=instruction.col,
+        )
+
+    def _candidates(self, instruction: AsmInstruction) -> Iterator[list[int]]:
+        """Every valid phrase for `instruction`, one per possible first note."""
+        for start in range(self.low, self.high + 1):
+            positions = self._positions(instruction, start)
+            if positions is not None:
+                yield positions
 
     def cadence(self) -> list[NoteSpec]:
         """A final Sa: middle Sa unless upper or lower Sa is closer to where the melody ended."""
@@ -361,6 +393,8 @@ class _Composer:
         for step in OP_TO_STEPS[instruction.op]:
             positions.append(positions[-1] + step)
         if not all(self.low <= p <= self.high for p in positions):
+            return None
+        if not all(self._may_move(a, b) for a, b in zip(positions, positions[1:])):
             return None
         if instruction.op is Op.PUSH:
             for digit in _base5_digits(instruction.operand or 0):
@@ -377,10 +411,16 @@ class _Composer:
             for octave in range(MIN_OCTAVE, MAX_OCTAVE + 1)
             if self.low <= octave * self.raga.size + digit <= self.high
         ]
-        options = [p for p in options if abs(p - previous) <= MAX_LEAP]
+        options = [
+            p for p in options if abs(p - previous) <= MAX_LEAP and self._may_move(previous, p)
+        ]
         if not options:
             return None
         return min(options, key=lambda p: (abs(p - previous), self._outside_madhya(p), p))
+
+    def _may_move(self, start: int, end: int) -> bool:
+        """Does the raga allow this move's direction? (Always true in symmetric ragas.)"""
+        return self.raga.allows(self.raga.note_at(end)[0], end - start)
 
     def _outside_madhya(self, position: int) -> int:
         """How far a note strays outside the middle octave; keeps melodies in a singable range."""
