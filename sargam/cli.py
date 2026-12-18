@@ -7,6 +7,7 @@ are 0 = ok, 1 = Sargam error (notation, grammar, runtime, audio), 2 = usage erro
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -74,15 +75,19 @@ def cmd_fmt(args: argparse.Namespace) -> int:
     if args.write:
         write_text(args.file, text)
     else:
-        write_source_to_stdout(text)
+        write_exact(text)
     return 0
 
 
-def write_source_to_stdout(text: str) -> None:
-    """Print generated source with LF endings on every OS, so it can be compared byte for byte."""
+def write_exact(text: str) -> None:
+    """Write to stdout as UTF-8 with no newline translation (Windows would add '\\r').
+
+    Generated source must match byte for byte on every OS, and program output is written exactly as
+    the program produced it.
+    """
     sys.stdout.flush()
     if hasattr(sys.stdout, "buffer"):
-        sys.stdout.buffer.write(text.encode("utf-8"))
+        sys.stdout.buffer.write(text.encode("utf-8", errors="backslashreplace"))
         sys.stdout.buffer.flush()
     else:  # e.g. captured output in tests
         sys.stdout.write(text)
@@ -104,7 +109,7 @@ def cmd_compose(args: argparse.Namespace) -> int:
 def cmd_bf(args: argparse.Namespace) -> int:
     sasm = bf_to_sasm(read_source(args.file))
     if args.sasm:
-        write_source_to_stdout(sasm)
+        write_exact(sasm)
         return 0
     try:
         _compose_and_write(sasm, args)
@@ -122,7 +127,7 @@ def _compose_and_write(sasm: str, args: argparse.Namespace) -> None:
     if args.output:
         write_text(args.output, text)
     else:
-        write_source_to_stdout(text)
+        write_exact(text)
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -162,7 +167,7 @@ def cmd_listen(args: argparse.Namespace) -> int:
         write_text(args.output, text)
     if not args.run:
         if not args.output:
-            write_source_to_stdout(text)
+            write_exact(text)
         return 0
     # Errors from here on point into the recovered source, not into the WAV file.
     args.source_text = text
@@ -188,13 +193,20 @@ def _program_input(args: argparse.Namespace, instructions: list[Instruction]) ->
     if args.input is not None:
         return read_source(args.input)
     if any(ins.op is Op.READ for ins in instructions):
-        return sys.stdin.read()
+        return _read_stdin()
     return ""
 
 
+def _read_stdin() -> str:
+    raw = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read().encode()
+    try:
+        return raw.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        raise SargamError("standard input is not UTF-8 text") from None
+
+
 def _write_output(machine: Machine) -> None:
-    sys.stdout.write("".join(machine.output))
-    sys.stdout.flush()
+    write_exact("".join(machine.output))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -287,18 +299,32 @@ def _positive_int(text: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    # Programs may print any Unicode; a legacy console encoding must not turn that into a traceback.
+    # Programs may print any Unicode. Use UTF-8 everywhere (Windows pipes default to a legacy code
+    # page), and never let an unencodable character turn into a traceback.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="backslashreplace")
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
+    except KeyboardInterrupt:
+        print("\ninterrupted", file=sys.stderr)
+        return 130
+    except BrokenPipeError:
+        # The reader went away (e.g. `sargam run x | head -1`); that is not an error in Sargam.
+        _silence_stdout()
+        return 0
     except SargamError as err:
         source = getattr(args, "source_text", None) or _source_for_error(args)
         name = getattr(args, "source_name", None) or getattr(args, "file", None)
         print(err.render(source, name), file=sys.stderr)
         return 1
+
+
+def _silence_stdout() -> None:
+    # Python would try to flush stdout again at exit and print a second BrokenPipeError.
+    devnull = open(os.devnull, "w")
+    os.dup2(devnull.fileno(), sys.stdout.fileno())
 
 
 def _source_for_error(args: argparse.Namespace) -> str | None:

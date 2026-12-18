@@ -118,3 +118,25 @@ def test_compose_assembly_error_points_into_sasm(tmp_path, capsys):
     assert main(["compose", sasm, "--raag", "yaman"]) == 1
     err = capsys.readouterr().err
     assert "unknown instruction 'frobnicate'" in err and "p.sasm:2:1" in err
+
+
+def test_stdin_that_is_not_utf8(tmp_path, capsys, monkeypatch):
+    import io
+
+    from helpers import assemble
+
+    path = write(tmp_path, assemble("bhupali", ["read", "outn"]))
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"\xff\xfe")))
+    assert main(["run", path]) == 1
+    assert "not UTF-8" in capsys.readouterr().err
+
+
+def test_stdin_unicode_is_read(tmp_path, capsys, monkeypatch):
+    import io
+
+    from helpers import assemble
+
+    path = write(tmp_path, assemble("bhupali", ["read", "outn"]))
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO("स".encode())))
+    assert main(["run", path]) == 0
+    assert capsys.readouterr().out == str(ord("स"))
