@@ -23,9 +23,7 @@ def format_tempo(tempo: float) -> str:
     return f"{round(tempo, 2):g}"
 
 
-def render(
-    raga_name: str, sa: str, tempo: float, phrases: Iterable[Iterable[NoteSpec]]
-) -> str:
+def render(raga_name: str, sa: str, tempo: float, phrases: Iterable[Iterable[NoteSpec]]) -> str:
     """Write canonical source from plain note data."""
     lines = [f"raag {raga_name}", f"sa {sa}", f"tempo {format_tempo(tempo)}", "---"]
     for phrase in phrases:

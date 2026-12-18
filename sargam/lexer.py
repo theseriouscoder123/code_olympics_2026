@@ -8,7 +8,9 @@ of mistakes get different, more precise messages.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeVar
 
 from sargam.errors import LexError, SargamError
 from sargam.pitch import DEFAULT_SA, MAX_SA_MIDI, MIN_SA_MIDI, midi_to_name, parse_note_name
@@ -22,6 +24,7 @@ BODY_SEPARATOR = "---"
 _NOTE_RE = re.compile(r"^(\.?)([SrRgGmMPdDnN])('?)$")
 _TOKEN_STOP = set(" \t,|#")
 _COMMENT_RE = re.compile(r"(^|\s)#.*$")
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -135,35 +138,41 @@ def _parse_header(lines: list[str]) -> Header:
 
 
 def _header_raga(value: str, line: int, col: int) -> Raga:
+    return _located(get_raga, value, line, col)
+
+
+def _header_sa(value: str, line: int, col: int) -> str:
+    return _located(parse_sa, value, line, col)
+
+
+def _header_tempo(value: str, line: int, col: int) -> float:
+    return _located(parse_tempo, value, line, col)
+
+
+def _located(check: Callable[[str], T], value: str, line: int, col: int) -> T:
+    """Run a header validator and attach the value's source position to any error."""
     try:
-        return get_raga(value)
+        return check(value)
     except SargamError as err:
         raise LexError(err.message, line=line, col=col, length=len(value), hint=err.hint) from None
 
 
-def _header_sa(value: str, line: int, col: int) -> str:
+def parse_sa(value: str) -> str:
+    """Validate a tonic name (also used by CLI options) and return its canonical spelling."""
     midi = parse_note_name(value)
     if midi is None:
-        raise LexError(
-            f"'{value}' is not a note name",
-            line=line,
-            col=col,
-            length=len(value),
-            hint="write the tonic like C#4, D4 or Bb3",
-        )
+        raise LexError(f"'{value}' is not a note name", hint="write the tonic like C#4, D4 or Bb3")
     if not MIN_SA_MIDI <= midi <= MAX_SA_MIDI:
         low, high = midi_to_name(MIN_SA_MIDI), midi_to_name(MAX_SA_MIDI)
         raise LexError(
             f"Sa = {value} is outside the playable range",
-            line=line,
-            col=col,
-            length=len(value),
             hint=f"choose a tonic from {low} to {high}",
         )
     return midi_to_name(midi)
 
 
-def _header_tempo(value: str, line: int, col: int) -> float:
+def parse_tempo(value: str) -> float:
+    """Validate a tempo in seconds per note (also used by CLI options)."""
     try:
         tempo = float(value)
     except ValueError:
@@ -171,9 +180,6 @@ def _header_tempo(value: str, line: int, col: int) -> float:
     if not MIN_TEMPO <= tempo <= MAX_TEMPO:  # also rejects nan
         raise LexError(
             f"tempo '{value}' is not a number of seconds between {MIN_TEMPO} and {MAX_TEMPO}",
-            line=line,
-            col=col,
-            length=len(value),
             hint="tempo is seconds per note, e.g. 'tempo 0.2'",
         )
     return tempo

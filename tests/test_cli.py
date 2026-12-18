@@ -95,3 +95,26 @@ def test_fmt_prints_and_writes(tmp_path, capsys):
     assert capsys.readouterr().out == expected
     assert main(["fmt", path, "-w"]) == 0
     assert (tmp_path / "prog.sargam").read_bytes() == expected.encode()
+
+
+def test_compose_then_run(tmp_path, capsys):
+    sasm = write(tmp_path, 'print "ok"\n', name="p.sasm")
+    out = str(tmp_path / "p.sargam")
+    assert main(["compose", sasm, "--raag", "malkauns", "--sa", "D4", "-o", out]) == 0
+    text = (tmp_path / "p.sargam").read_text(encoding="utf-8")
+    assert text.startswith("raag malkauns\nsa D4\ntempo 0.2\n---\n")
+    assert main(["run", out]) == 0
+    assert capsys.readouterr().out == "ok"
+
+
+def test_compose_bad_sa_is_clean_error(tmp_path, capsys):
+    sasm = write(tmp_path, "nop\n", name="p.sasm")
+    assert main(["compose", sasm, "--raag", "yaman", "--sa", "Q9"]) == 1
+    assert "'Q9' is not a note name" in capsys.readouterr().err
+
+
+def test_compose_assembly_error_points_into_sasm(tmp_path, capsys):
+    sasm = write(tmp_path, "push 1\nfrobnicate\n", name="p.sasm")
+    assert main(["compose", sasm, "--raag", "yaman"]) == 1
+    err = capsys.readouterr().err
+    assert "unknown instruction 'frobnicate'" in err and "p.sasm:2:1" in err

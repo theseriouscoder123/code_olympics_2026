@@ -11,11 +11,13 @@ import sys
 from pathlib import Path
 
 from sargam import __version__
+from sargam.assembler import compose_source
 from sargam.decoder import Instruction, Op, decode
 from sargam.errors import SargamError, SargamRuntimeError
 from sargam.formatter import canonical
-from sargam.lexer import parse
-from sargam.ragas import RAGAS
+from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
+from sargam.pitch import DEFAULT_SA
+from sargam.ragas import RAGAS, get_raga
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
 
@@ -67,6 +69,18 @@ def write_text(path: str, text: str) -> None:
         raise SargamError(f"cannot write '{path}': {err.strerror}") from None
 
 
+def cmd_compose(args: argparse.Namespace) -> int:
+    raga = get_raga(args.raag)
+    sa = parse_sa(args.sa) if args.sa else DEFAULT_SA
+    tempo = parse_tempo(args.tempo) if args.tempo else DEFAULT_TEMPO
+    text = compose_source(read_source(args.file), raga, sa=sa, tempo=tempo)
+    if args.output:
+        write_text(args.output, text)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     instructions = load_program(args.file)
     machine = Machine(instructions, input_text=_program_input(args, instructions))
@@ -113,6 +127,14 @@ def build_parser() -> argparse.ArgumentParser:
     fmt.add_argument("file", help="a .sargam source file")
     fmt.add_argument("-w", "--write", action="store_true", help="overwrite the file")
     fmt.set_defaults(handler=cmd_fmt)
+
+    compose = commands.add_parser("compose", help="compose a .sasm program into notes of a raga")
+    compose.add_argument("file", help="a .sasm assembly file")
+    compose.add_argument("--raag", required=True, choices=sorted(RAGAS), help="the raga to use")
+    compose.add_argument("--sa", metavar="NOTE", help=f"tonic for audio (default {DEFAULT_SA})")
+    compose.add_argument("--tempo", metavar="SEC", help=f"seconds per note ({DEFAULT_TEMPO})")
+    compose.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
+    compose.set_defaults(handler=cmd_compose)
 
     run = commands.add_parser("run", help="run a program")
     run.add_argument("file", help="a .sargam source file")
