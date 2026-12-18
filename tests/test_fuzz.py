@@ -1,4 +1,4 @@
-"""Seeded fuzzing: whatever the input, Sargam either works or raises a SargamError, never anything else.
+"""Seeded fuzzing: whatever the input, Sargam either works or raises a SargamError, nothing else.
 
 Every test is deterministic (fixed seeds) so a failure is reproducible.
 """
@@ -22,14 +22,34 @@ from sargam.lexer import parse
 from sargam.ragas import RAGAS, get_raga
 from sargam.vm import run
 
-NOTE_SOUP = ["S", "r", "R", "g", "G", "m", "M", "P", "d", "D", "n", "N", ".S", "N'", "S'", ".D",
-             ",", ",", " ", " ", "\n", "|", "#x", "s", "X", "..S", "S''", "'", ".", "\t", "\r\n"]  # fmt: skip
-HEADER_SOUP = ["raag bhupali", "raag yaman", "raag darbari", "RAAG Malkauns", "sa C#4", "sa H2",
-               "sa C9", "tempo 0.2", "tempo -1", "tempo x", "taal teen", "raag", "", "#c", "---"]  # fmt: skip
-SASM_SOUP = ["push", "1", "-5", "'a'", "'\\n'", "print", '"hi"', '"x\\q"', "dup", "pop", "add", "sub",
-             "mul", "div", "mod", "loop", "end", "if", "else", "endif", "set", "get", "v", "neg",
-             "not", "eq", "outc", "outn", "read", "store", "load", "swap", "over", "nop", "@", "\n",
-             "#", '"open', "99999999999999999999"]  # fmt: skip
+# Building blocks for random inputs: valid tokens mixed with near-misses and junk.
+NOTE_SOUP = "S r R g G m M P d D n N .S N' S' .D".split() + [
+    ",",
+    ",",
+    " ",
+    " ",
+    "\n",
+    "|",
+    "#x",
+    "s",
+    "X",
+    "..S",
+    "S''",
+    "'",
+    ".",
+    "\t",
+    "\r\n",
+]
+HEADER_SOUP = [
+    "raag bhupali", "raag yaman", "raag darbari", "RAAG Malkauns", "sa C#4", "sa H2", "sa C9",
+    "tempo 0.2", "tempo -1", "tempo x", "taal teen", "raag", "", "#c", "---",
+]  # fmt: skip
+SASM_SOUP = (
+    "push 1 -5 'a' '\\n' print \"hi\" \"x\\q\" dup pop add sub mul div mod".split()
+    + "loop end if else endif".split()
+    + 'set get v neg not eq outc outn read store load swap over nop @ # "open'.split()
+    + ["\n", "99999999999999999999"]
+)
 
 
 def must_be_clean(action):

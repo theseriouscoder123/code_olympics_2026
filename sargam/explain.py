@@ -18,16 +18,18 @@ STACK_SHOWN = 8  # trace shows only the top of deep stacks
 def listing(program: Program, instructions: list[Instruction]) -> str:
     """One row per phrase: position, notes, steps, instruction and a short note on what it means."""
     raga = program.header.raga
-    rows = [("where", "notes", "steps", "instruction")]
+    rows = [("where", "notes", "steps", "instruction", "")]
     depth = 0
     for instruction in instructions:
         phrase = instruction.phrase
         if instruction.op is Op.END:
             depth -= 1
         moves = " ".join(f"{move:+d}" if move else "0" for move in steps(phrase, raga))
-        text = "  " * depth + str(instruction) + _comment(instruction, raga)
+        text = "  " * depth + str(instruction)
         notes = " ".join(note.text for note in phrase.notes)
-        rows.append((f"{phrase.line}:{phrase.col}", notes, moves, text))
+        rows.append(
+            (f"{phrase.line}:{phrase.col}", notes, moves, text, _comment(instruction, raga))
+        )
         if instruction.op is Op.LOOP:
             depth += 1
     title = f"{raga.title} ({raga.tokens()}), {len(instructions)} phrases"
@@ -41,11 +43,11 @@ def _comment(instruction: Instruction, raga: Raga) -> str:
         value = instruction.operand or 0
         if 32 <= value < 127:
             note += f", {chr(value)!r}"
-        return f"    # {note}"
+        return f"# {note}"
     if instruction.op is Op.LOOP:
-        return "    # while top != 0"
+        return "# while top != 0"
     if instruction.op is Op.NOP:
-        return "    # a single note: a rest for the machine"
+        return "# a single note: a rest for the machine"
     return ""
 
 
@@ -90,5 +92,5 @@ def _table(rows: list[tuple[str, ...]]) -> str:
     lines = [
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows
     ]
-    lines.insert(1, "  ".join("-" * width for width in widths))
+    lines.insert(1, "  ".join("-" * width for width in widths).rstrip())
     return "\n".join(lines)

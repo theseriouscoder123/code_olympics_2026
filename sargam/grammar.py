@@ -31,7 +31,7 @@ def check(program: Program, errors: list[SargamError] | None = None) -> set[int]
 
 
 def check_phrase(phrase: Phrase, raga: Raga, errors: list[SargamError] | None = None) -> bool:
-    """True if the phrase is grammatical; otherwise raise (or record, with `errors`) and return False."""
+    """True if the phrase is grammatical; else raise (or record, with `errors`) and return False."""
     ok = True
     for note in phrase.notes:
         if not raga.contains(note.pc):

@@ -54,6 +54,7 @@ class Machine:
         return self.ip >= len(self.instructions)
 
     def run(self) -> str:
+        """Run to the end and return everything printed."""
         while not self.halted:
             self.step()
         return "".join(self.output)

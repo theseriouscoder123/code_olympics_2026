@@ -1,8 +1,9 @@
 """Sargam -> readable assembly, and re-composing a program into a different raga.
 
 Disassembly is the inverse of composing: it forgets which notes were chosen and keeps only what they
-mean. That makes two things possible: reading an unfamiliar .sargam file as code (`sargam disasm`), and
-moving a program from one raga to another (`sargam convert`), where the composer picks fresh notes.
+mean. That makes two things possible: reading an unfamiliar .sargam file as code
+(`sargam disasm`), and moving a program from one raga to another (`sargam convert`), where the
+composer picks fresh notes.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ def to_asm(instructions: list[Instruction]) -> list[AsmInstruction]:
 
 
 def disassemble(instructions: list[Instruction]) -> str:
-    """Readable .sasm: one instruction per line, loops indented, printed strings folded into `print`."""
+    """Readable .sasm: one instruction per line, loops indented, strings folded into `print`."""
     asm = to_asm(instructions)
     lines: list[str] = []
     depth, i = 0, 0

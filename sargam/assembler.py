@@ -74,6 +74,7 @@ class AsmInstruction:
 
 
 def tokenize(text: str) -> list[Token]:
+    """Split .sasm into words, numbers, 'c' chars and "strings", each with its line and column."""
     tokens: list[Token] = []
     line, line_start = 1, 0
     text = text.replace("\r\n", "\n")
@@ -114,6 +115,7 @@ class _Assembler:
         self.has_else = _match_blocks(tokens)
 
     def run(self) -> list[AsmInstruction]:
+        """Expand every token (and macro) into primitive instructions, in order."""
         while self.pos < len(self.tokens):
             token = self._next()
             if token.kind != "word":
@@ -333,6 +335,7 @@ class _Composer:
         self.anchor = 0  # where the previous phrase ended; the melody starts on Sa
 
     def phrase(self, instruction: AsmInstruction) -> list[NoteSpec]:
+        """The cheapest valid phrase for `instruction`: near the last note, in the middle octave."""
         best: list[int] | None = None
         best_cost = 0
         for start in range(self.low, self.high + 1):

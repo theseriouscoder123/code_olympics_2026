@@ -46,7 +46,7 @@ Needs Python 3.11+ (the only runtime dependency is numpy).
 ```bash
 git clone <this repo> && cd Sargam
 make install          # pip install -e ".[dev]"
-make test             # about 400 tests, ~20 s
+make test             # about 960 tests, ~25 s
 make roundtrip        # every example: play -> listen -> byte-identical source -> same output
 ```
 
@@ -59,6 +59,7 @@ sargam ragas                                         # the four ragas and their 
 sargam run examples/fizzbuzz_yaman.sargam            # FizzBuzz, written as Raag Yaman
 sargam explain examples/countdown_malkauns.sargam    # how each phrase becomes an instruction
 sargam play examples/hello_bhupali.sargam -o hello.wav && sargam listen hello.wav --run
+sargam verify examples/hello_bhupali.sargam          # the whole round trip, checked, in one command
 echo "any text" | sargam run examples/cat_bhupali.sargam
 sargam bf examples/bf_hello.bf --raag yaman -o bf.sargam && sargam run bf.sargam
 ```
@@ -111,6 +112,33 @@ besur: 'M' (tivra Ma) is not in Raag Bhupali
    |     ^
   = hint: nearest allowed: 'G' or 'P'. Raag Bhupali uses S R G P D
 ```
+
+`check` reports every problem in the file at once, in order, like a compiler:
+
+```console
+$ sargam check typo.sargam
+besur: 'M' (tivra Ma) is not in Raag Bhupali
+  --> typo.sargam:3:17
+   |
+ 3 | S R G D G , G G M , S D S S' ,
+   |                 ^
+  = hint: nearest allowed: 'G' or 'P'. Raag Bhupali uses S R G P D
+
+besur: leap of 5 degrees from 'S' to 'S''
+  --> typo.sargam:3:27
+   |
+ 3 | S R G D G , G G M , S D S S' ,
+   |                           ^^
+  = hint: Sargam allows at most 4 within a phrase; move the note an octave or split the phrase
+
+decode error: 'loop' is never closed
+  --> typo.sargam:4:1
+   ...
+3 problems found
+```
+
+Misspellings get suggestions too: `raag bhupaali` → *did you mean 'bhupali'?*, `Sa Re` → *'Sa' is 'S'*,
+`pusj 1` in assembly → *did you mean 'push'?*
 
 Two rules make a note besur: it is not in the raga (*varjit swar*), or it leaps more than 4 scale degrees
 from the previous note in the phrase (a singer would need a breath, so start a new phrase).
@@ -179,7 +207,18 @@ Macros: `print "text"`, `push -7`, `push 'A'`, `neg`, `not`, `eq`, named variabl
 
 An instruction only fixes the *shape* of a phrase (its steps), so the composer chooses where each phrase
 starts. It picks the start closest to where the previous phrase ended and prefers the middle octave, so the
-result moves like a melody instead of jumping around, and it is grammatical by construction.
+result moves like a melody instead of jumping around, and it is grammatical by construction. Every melody
+ends with a single Sa, a one-note phrase that does nothing, because a raga resolves to its tonic.
+
+It also works in reverse. Because a program's meaning is its movement, not its notes, any program can be
+read back as code and performed in a different raga:
+
+```bash
+sargam disasm examples/countdown_malkauns.sargam                    # back to readable assembly
+sargam convert examples/fizzbuzz_yaman.sargam --raag bhairav -o fb.sargam   # FizzBuzz in Raag Bhairav
+```
+
+Converting `hello_yaman.sargam` into Malkauns gives exactly the checked-in `hello_malkauns.sargam`.
 
 ## Turing completeness: Brainfuck in a raga
 
@@ -217,6 +256,15 @@ The recording is designed to be read back exactly:
   pitch detector (implemented in numpy) measures each one; every pitch is read relative to the announced Sa.
   The output is the one canonical spelling of the program, so the comparison is byte for byte.
 
+Anyone can check this claim on any program with one command:
+
+```console
+$ sargam verify examples/hello_bhupali.sargam
+played examples/hello_bhupali.sargam: 30.8 s of audio, 29 phrases
+PASS  listen recovered the source byte for byte
+PASS  both run to the same output (14 characters)
+```
+
 Tested: every example; tonics from C3 to B4; tempos 0.1–0.4 s per note; 16, 22.05, 44.1 and 48 kHz; 8/24/32-bit
 files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and melody-only mono exports.
 
@@ -227,13 +275,16 @@ files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and
 | Command | What it does |
 | --- | --- |
 | `sargam run FILE [--input F] [--max-steps N]` | run a program (stdin is read only if the program reads input) |
-| `sargam check FILE` | grammar and decoding only |
+| `sargam check FILE` | report every notation, grammar and loop problem (without running) |
 | `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
-| `sargam fmt FILE [-w]` | rewrite in canonical form |
-| `sargam compose FILE.sasm --raag R [-o F]` | compose assembly into a raga |
-| `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
 | `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
+| `sargam verify FILE [--input F] [--keep F.wav]` | play → listen → byte comparison → run both, in one step |
+| `sargam compose FILE.sasm --raag R [-o F]` | compose assembly into a raga |
+| `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
+| `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
+| `sargam disasm FILE` | read a program back as assembly |
+| `sargam fmt FILE [-w]` | rewrite in canonical form |
 | `sargam ragas` | list the ragas |
 
 Exit codes: 0 ok, 1 Sargam error (always a message with a location, never a traceback), 2 bad usage.
@@ -259,9 +310,10 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 
 ## Testing
 
-`make test` runs ~400 tests in about 20 seconds: every token, grammar rule and instruction in every raga;
-every assembler macro; golden output for every example; the audio round trip for every example; Brainfuck
-differential tests; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
+`make test` runs about 960 tests in about 25 seconds: every token, grammar rule and instruction in every
+raga; every assembler macro; golden output for every example; disassemble → re-compose in all four ragas for
+every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
+stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
 huge numbers, infinite loops). `make test-all` adds the slower audio robustness tests.
 
 ## Known limitations
@@ -294,8 +346,8 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 ## Project layout
 
 ```text
-sargam/        lexer, grammar, decoder, vm, assembler, bf, explain, formatter, cli
-sargam/audio/  synth (play), transcribe (listen), wavfile
+sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, explain, formatter, suggest, cli
+sargam/audio/  synth (play), transcribe (listen), roundtrip (verify), wavfile
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
 tests/         pytest suite
 docs/          SPEC.md (language reference), PLAN.md, CONTEXT.md

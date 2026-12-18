@@ -92,8 +92,8 @@ def parse(text: str, errors: list[SargamError] | None = None) -> Program:
     """Parse Sargam source. Raises LexError with a location.
 
     With an `errors` list, problems in the body are recorded instead and the phrases that contain
-    them are left out, so later stages can keep checking the rest. Header errors always raise: without
-    a raga nothing else can be checked.
+    them are left out, so later stages can keep checking the rest. Header errors always raise:
+    without a raga nothing else can be checked.
     """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     separator = _find_separator(lines)
@@ -229,7 +229,8 @@ def _parse_body(
                             "empty phrase",
                             line=number,
                             col=col + 1,
-                            hint="every ',' must end a phrase of at least one note; remove this ','",
+                            hint="every ',' must end a phrase of at least one note; "
+                            "remove this ','",
                         ),
                         errors,
                     )

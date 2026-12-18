@@ -1,4 +1,4 @@
-"""disasm / convert / verify: reading programs back as code, moving them between ragas, proving the trip."""
+"""disasm, convert and verify: programs read back as code, moved between ragas, round-tripped."""
 
 from pathlib import Path
 

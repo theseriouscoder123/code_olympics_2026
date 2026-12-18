@@ -90,7 +90,7 @@ def decode(program: Program, errors: list[SargamError] | None = None) -> list[In
 
 
 def diagnose(text: str, limit: int = 50) -> list[SargamError]:
-    """Every problem in a program (up to `limit`), sorted by position: what `sargam check` prints."""
+    """Every problem in a program (up to `limit`), sorted by position, for `sargam check`."""
     errors: list[SargamError] = []
     try:
         decode(parse(text, errors), errors)
@@ -101,11 +101,13 @@ def diagnose(text: str, limit: int = 50) -> list[SargamError]:
 
 
 def steps(phrase: Phrase, raga: Raga) -> list[int]:
+    """Movement between consecutive notes, in degrees of the raga's own scale (key-independent)."""
     positions = [raga.position(note.pc, note.octave) for note in phrase.notes]
     return [b - a for a, b in zip(positions, positions[1:])]
 
 
 def decode_phrase(phrase: Phrase, raga: Raga) -> Instruction:
+    """The instruction one phrase spells. The phrase must already be grammatical."""
     notes = phrase.notes
     if len(notes) == 1:
         return Instruction(Op.NOP, phrase)

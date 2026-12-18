@@ -19,7 +19,10 @@ NoteSpec = tuple[int, int]  # (pitch class, octave)
 
 
 def format_tempo(tempo: float) -> str:
-    # Tempo is only meaningful to 10 ms (the transcriber measures it from audio), so 2 decimals.
+    """Tempo as written in a header: at most 2 decimals, no trailing zeros.
+
+    Tempo is only meaningful to 10 ms (the transcriber measures it from audio).
+    """
     return f"{round(tempo, 2):g}"
 
 

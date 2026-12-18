@@ -28,6 +28,10 @@ class SargamError(Exception):
         self.hint = hint
         # How many characters the caret should underline (e.g. a whole note token like ".N").
         self.length = max(1, length)
+        # Where the line/col refer to, when that is not the file the user named (e.g. source
+        # recovered from a recording). Set by whoever knows; used only to display the error.
+        self.source_text: str | None = None
+        self.source_name: str | None = None
 
     def __str__(self) -> str:
         where = f" (line {self.line}, col {self.col})" if self.line is not None else ""
@@ -65,8 +69,8 @@ def _line_of(source: str | None, line: int) -> str | None:
 def report(error: SargamError, errors: list[SargamError] | None) -> None:
     """Raise `error`, or record it and carry on when the caller is collecting every problem.
 
-    Normal compilation stops at the first error. `sargam check` passes a list instead, so one run can
-    report every besur note in a file, the way a real compiler does.
+    Normal compilation stops at the first error. `sargam check` passes a list instead, so one run
+    can report every besur note in a file, the way a real compiler does.
     """
     if errors is None:
         raise error
