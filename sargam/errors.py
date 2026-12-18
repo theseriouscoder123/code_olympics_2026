@@ -62,6 +62,17 @@ def _line_of(source: str | None, line: int) -> str | None:
     return None
 
 
+def report(error: SargamError, errors: list[SargamError] | None) -> None:
+    """Raise `error`, or record it and carry on when the caller is collecting every problem.
+
+    Normal compilation stops at the first error. `sargam check` passes a list instead, so one run can
+    report every besur note in a file, the way a real compiler does.
+    """
+    if errors is None:
+        raise error
+    errors.append(error)
+
+
 class LexError(SargamError):
     """The text is not valid Sargam notation (bad token, bad header, missing '---')."""
 

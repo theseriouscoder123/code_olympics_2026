@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from enum import Enum
 
 from sargam import grammar
-from sargam.errors import DecodeError
-from sargam.lexer import Note, Phrase, Program
+from sargam.errors import DecodeError, SargamError, report
+from sargam.lexer import Note, Phrase, Program, parse
 from sargam.ragas import DIGIT_BASE, SWARA_TOKENS, Raga
 
 
@@ -70,12 +70,34 @@ class Instruction:
         return self.op.value if self.operand is None else f"{self.op.value} {self.operand}"
 
 
-def decode(program: Program) -> list[Instruction]:
-    """Grammar-check, decode every phrase and match loops. Raises BesurError or DecodeError."""
-    grammar.check(program)
+def decode(program: Program, errors: list[SargamError] | None = None) -> list[Instruction]:
+    """Grammar-check, decode every phrase and match loops. Raises BesurError or DecodeError.
+
+    With an `errors` list, every problem is recorded instead (see `diagnose`); phrases that fail are
+    skipped, so the result is only for reporting, never for running.
+    """
+    broken = grammar.check(program, errors)
     raga = program.header.raga
-    instructions = [decode_phrase(phrase, raga) for phrase in program.phrases]
-    return match_loops(instructions)
+    instructions = []
+    for index, phrase in enumerate(program.phrases):
+        if index in broken:
+            continue
+        try:
+            instructions.append(decode_phrase(phrase, raga))
+        except DecodeError as err:
+            report(err, errors)
+    return match_loops(instructions, errors)
+
+
+def diagnose(text: str, limit: int = 50) -> list[SargamError]:
+    """Every problem in a program (up to `limit`), sorted by position: what `sargam check` prints."""
+    errors: list[SargamError] = []
+    try:
+        decode(parse(text, errors), errors)
+    except SargamError as err:  # header problems stop everything
+        errors.append(err)
+    errors.sort(key=lambda err: (err.line or 0, err.col or 0))
+    return errors[:limit]
 
 
 def steps(phrase: Phrase, raga: Raga) -> list[int]:
@@ -150,7 +172,9 @@ def _digits_value(digits: tuple[Note, ...], raga: Raga) -> int:
     return value
 
 
-def match_loops(instructions: list[Instruction]) -> list[Instruction]:
+def match_loops(
+    instructions: list[Instruction], errors: list[SargamError] | None = None
+) -> list[Instruction]:
     """Pair every LOOP with its END so the VM can jump in one step; unbalanced loops are errors."""
     matched = list(instructions)
     open_loops: list[int] = []
@@ -159,12 +183,13 @@ def match_loops(instructions: list[Instruction]) -> list[Instruction]:
             open_loops.append(index)
         elif instruction.op is Op.END:
             if not open_loops:
-                raise _bracket_error("'end' without a matching 'loop'", instruction)
+                report(_bracket_error("'end' without a matching 'loop'", instruction), errors)
+                continue
             start = open_loops.pop()
             matched[start] = _with_target(matched[start], index)
             matched[index] = _with_target(instruction, start)
-    if open_loops:
-        raise _bracket_error("'loop' is never closed", instructions[open_loops[-1]])
+    for start in open_loops:
+        report(_bracket_error("'loop' is never closed", instructions[start]), errors)
     return matched
 
 

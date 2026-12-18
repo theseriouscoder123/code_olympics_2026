@@ -20,7 +20,7 @@ from sargam.audio.wavfile import write_wav
 from sargam.bf import bf_to_sasm
 from sargam.audio.roundtrip import verify
 from sargam.disasm import convert, disassemble
-from sargam.decoder import Instruction, Op, decode
+from sargam.decoder import Instruction, Op, decode, diagnose
 from sargam.errors import SargamError, SargamRuntimeError
 from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
@@ -55,10 +55,17 @@ def load_program(path: str) -> list[Instruction]:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    program = parse(read_source(args.file))
-    instructions = decode(program)
-    print(f"ok: {len(instructions)} phrases in {program.header.raga.title}, no besur notes")
-    return 0
+    text = read_source(args.file)
+    problems = diagnose(text)
+    if not problems:
+        program = parse(text)
+        print(f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes")
+        return 0
+    for problem in problems:
+        print(problem.render(text, args.file) + "\n", file=sys.stderr)
+    count = len(problems)
+    print(f"{count} problem{'s' if count != 1 else ''} found", file=sys.stderr)
+    return 1
 
 
 def cmd_explain(args: argparse.Namespace) -> int:

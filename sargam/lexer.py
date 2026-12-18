@@ -12,14 +12,29 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
-from sargam.errors import LexError, SargamError
+from sargam.errors import LexError, SargamError, report
 from sargam.pitch import DEFAULT_SA, MAX_SA_MIDI, MIN_SA_MIDI, midi_to_name, parse_note_name
 from sargam.ragas import SWARA_NAMES, TOKEN_TO_PC, Raga, get_raga, note_token
+from sargam.suggest import did_you_mean
 
 DEFAULT_TEMPO = 0.2
 MIN_TEMPO = 0.1  # shorter notes are too brief to measure their pitch reliably
 MAX_TEMPO = 2.0
 BODY_SEPARATOR = "---"
+HEADER_KEYS = ("raag", "sa", "tempo")
+# Words people naturally write instead of the header keys.
+HEADER_ALIASES = {"raga": "raag", "rag": "raag", "tonic": "sa", "speed": "tempo"}
+# Spoken note names people may type instead of the one-letter tokens.
+SPOKEN_NAMES = {
+    "sa": "S",
+    "re": "R",
+    "ri": "R",
+    "ga": "G",
+    "ma": "m",
+    "pa": "P",
+    "dha": "D",
+    "ni": "N",
+}
 
 _NOTE_RE = re.compile(r"^(\.?)([SrRgGmMPdDnN])('?)$")
 _TOKEN_STOP = set(" \t,|#")
@@ -73,12 +88,17 @@ class Program:
     phrases: tuple[Phrase, ...]
 
 
-def parse(text: str) -> Program:
-    """Parse Sargam source. Raises LexError (or SargamError for an unknown raga) with a location."""
+def parse(text: str, errors: list[SargamError] | None = None) -> Program:
+    """Parse Sargam source. Raises LexError with a location.
+
+    With an `errors` list, problems in the body are recorded instead and the phrases that contain
+    them are left out, so later stages can keep checking the rest. Header errors always raise: without
+    a raga nothing else can be checked.
+    """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     separator = _find_separator(lines)
     header = _parse_header(lines[:separator])
-    phrases = _parse_body(lines[separator + 1 :], first_line=separator + 2)
+    phrases = _parse_body(lines[separator + 1 :], first_line=separator + 2, errors=errors)
     return Program(header=header, phrases=tuple(phrases))
 
 
@@ -108,13 +128,16 @@ def _parse_header(lines: list[str]) -> Header:
         key_col = len(line) - len(line.lstrip()) + 1
         parts = line.split(None, 1)
         key = parts[0].lower()
-        if key not in ("raag", "sa", "tempo"):
+        if key not in HEADER_KEYS:
+            guess = did_you_mean(key, HEADER_KEYS + ("raga", "rag", "tonic", "speed"))
+            guess = HEADER_ALIASES.get(guess, guess)
             raise LexError(
                 f"unknown header key '{parts[0]}'",
                 line=number,
                 col=key_col,
                 length=len(parts[0]),
-                hint="header keys are 'raag', 'sa' and 'tempo'",
+                hint=(f"did you mean '{guess}'? " if guess else "")
+                + "header keys are 'raag', 'sa' and 'tempo'",
             )
         if key in values:
             raise LexError(f"'{key}' is given twice", line=number, col=key_col, length=len(key))
@@ -185,9 +208,12 @@ def parse_tempo(value: str) -> float:
     return tempo
 
 
-def _parse_body(lines: list[str], first_line: int) -> list[Phrase]:
+def _parse_body(
+    lines: list[str], first_line: int, errors: list[SargamError] | None = None
+) -> list[Phrase]:
     phrases: list[Phrase] = []
     current: list[Note] = []
+    broken = False  # the current phrase had a bad token: drop it rather than misread it
     for number, line in enumerate(lines, start=first_line):
         col = 0
         while col < len(line):
@@ -197,23 +223,31 @@ def _parse_body(lines: list[str], first_line: int) -> list[Phrase]:
             elif char == "#":
                 break
             elif char == ",":
-                if not current:
-                    raise LexError(
-                        "empty phrase",
-                        line=number,
-                        col=col + 1,
-                        hint="every ',' must end a phrase of at least one note; remove this ','",
+                if not current and not broken:
+                    report(
+                        LexError(
+                            "empty phrase",
+                            line=number,
+                            col=col + 1,
+                            hint="every ',' must end a phrase of at least one note; remove this ','",
+                        ),
+                        errors,
                     )
-                phrases.append(Phrase(tuple(current)))
-                current = []
+                elif not broken:
+                    phrases.append(Phrase(tuple(current)))
+                current, broken = [], False
                 col += 1
             else:
                 end = col
                 while end < len(line) and line[end] not in _TOKEN_STOP:
                     end += 1
-                current.append(_parse_note(line[col:end], number, col + 1))
+                try:
+                    current.append(_parse_note(line[col:end], number, col + 1))
+                except LexError as err:
+                    report(err, errors)
+                    broken = True
                 col = end
-    if current:
+    if current and not broken:
         # A missing final ',' is harmless; the canonical formatter adds it back.
         phrases.append(Phrase(tuple(current)))
     return phrases
@@ -244,6 +278,8 @@ def _parse_note(token: str, line: int, col: int) -> Note:
 
 def _bad_token_hint(token: str) -> str:
     bare = token.strip(".'")
+    if bare.lower() in SPOKEN_NAMES:
+        return f"write notes as single letters: '{bare}' is '{SPOKEN_NAMES[bare.lower()]}'"
     if bare in ("s", "p"):
         return f"Sa and Pa have no komal/tivra form; write '{bare.upper()}'"
     if token.startswith("..") or token.endswith("''"):

@@ -397,3 +397,8 @@ Recorded here as they are made; they override anything above that disagrees.
     another raga via its instructions; converting `hello_yaman` to Malkauns reproduces `hello_malkauns`
     exactly. **`sargam verify`** renders, transcribes and compares one program byte for byte, then runs
     both versions (output and runtime errors must match); exit 0 only if both checks pass.
+16. **`sargam check` reports every problem** (up to 50), sorted by position, then a count. Compilation for
+    `run`/`play` still stops at the first error. A phrase containing a bad token is dropped while checking,
+    so one mistake does not cascade into false errors. Header errors stop checking (no raga, no grammar).
+17. **Suggestions:** misspelled ragas, header keys (also `raga`, `tonic`, `speed`) and `.sasm`
+    instructions get "did you mean"; spoken note names (`Sa`, `Re`, `dha`) get their one-letter token.

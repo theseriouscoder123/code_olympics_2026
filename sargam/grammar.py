@@ -7,7 +7,7 @@ next phrase may start on any note.
 
 from __future__ import annotations
 
-from sargam.errors import BesurError
+from sargam.errors import BesurError, SargamError, report
 from sargam.lexer import Note, Phrase, Program
 from sargam.ragas import SWARA_NAMES, SWARA_TOKENS, Raga
 
@@ -16,25 +16,39 @@ from sargam.ragas import SWARA_NAMES, SWARA_TOKENS, Raga
 MAX_LEAP = 4
 
 
-def check(program: Program) -> None:
-    """Raise BesurError at the first note that breaks the raga's rules."""
+def check(program: Program, errors: list[SargamError] | None = None) -> set[int]:
+    """Raise BesurError at the first note that breaks the raga's rules.
+
+    With an `errors` list, record every besur note instead and return the indices of the phrases
+    that contain one (empty when everything is in raga).
+    """
     raga = program.header.raga
-    for phrase in program.phrases:
-        check_phrase(phrase, raga)
+    broken = set()
+    for index, phrase in enumerate(program.phrases):
+        if not check_phrase(phrase, raga, errors):
+            broken.add(index)
+    return broken
 
 
-def check_phrase(phrase: Phrase, raga: Raga) -> None:
+def check_phrase(phrase: Phrase, raga: Raga, errors: list[SargamError] | None = None) -> bool:
+    """True if the phrase is grammatical; otherwise raise (or record, with `errors`) and return False."""
+    ok = True
     for note in phrase.notes:
-        _check_varjit(note, raga)
+        if not raga.contains(note.pc):
+            report(_varjit_error(note, raga), errors)
+            ok = False
     for previous, note in zip(phrase.notes, phrase.notes[1:]):
-        _check_leap(previous, note, raga)
+        if raga.contains(previous.pc) and raga.contains(note.pc):
+            leap = _leap(previous, note, raga)
+            if abs(leap) > MAX_LEAP:
+                report(_leap_error(previous, note, leap), errors)
+                ok = False
+    return ok
 
 
-def _check_varjit(note: Note, raga: Raga) -> None:
-    if raga.contains(note.pc):
-        return
+def _varjit_error(note: Note, raga: Raga) -> BesurError:
     options = " or ".join(f"'{SWARA_TOKENS[pc]}'" for pc in raga.neighbours(note.pc))
-    raise BesurError(
+    return BesurError(
         f"'{SWARA_TOKENS[note.pc]}' ({SWARA_NAMES[note.pc]}) is not in {raga.title}",
         line=note.line,
         col=note.col,
@@ -43,11 +57,12 @@ def _check_varjit(note: Note, raga: Raga) -> None:
     )
 
 
-def _check_leap(previous: Note, note: Note, raga: Raga) -> None:
-    leap = raga.position(note.pc, note.octave) - raga.position(previous.pc, previous.octave)
-    if abs(leap) <= MAX_LEAP:
-        return
-    raise BesurError(
+def _leap(previous: Note, note: Note, raga: Raga) -> int:
+    return raga.position(note.pc, note.octave) - raga.position(previous.pc, previous.octave)
+
+
+def _leap_error(previous: Note, note: Note, leap: int) -> BesurError:
+    return BesurError(
         f"leap of {abs(leap)} degrees from '{previous.text}' to '{note.text}'",
         line=note.line,
         col=note.col,

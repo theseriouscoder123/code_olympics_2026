@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sargam.errors import SargamError
+from sargam.suggest import did_you_mean
 
 # Pitch class (semitones above Sa) -> ASCII token and spoken name.
 # fmt: off
@@ -136,5 +137,7 @@ def get_raga(name: str) -> Raga:
     raga = RAGAS.get(name.strip().lower())
     if raga is None:
         known = ", ".join(sorted(RAGAS))
-        raise SargamError(f"unknown raga '{name}'", hint=f"known ragas: {known}")
+        guess = did_you_mean(name.strip(), RAGAS)
+        hint = f"did you mean '{guess}'? " if guess else ""
+        raise SargamError(f"unknown raga '{name}'", hint=f"{hint}known ragas: {known}")
     return raga

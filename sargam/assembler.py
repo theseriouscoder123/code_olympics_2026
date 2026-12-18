@@ -28,6 +28,7 @@ from sargam.grammar import MAX_LEAP
 from sargam.lexer import DEFAULT_TEMPO
 from sargam.pitch import DEFAULT_SA
 from sargam.ragas import DIGIT_BASE, MAX_OCTAVE, MIN_OCTAVE, Raga
+from sargam.suggest import did_you_mean
 
 PRIMITIVES = {op.value: op for op in Op if op is not Op.PUSH}
 MACROS = {"push", "print", "neg", "not", "eq", "set", "get", "if", "else", "endif"}
@@ -160,12 +161,17 @@ class _Assembler:
         elif name in ("if", "else", "endif"):
             self._block(token, name)
         else:
+            guess = did_you_mean(token.text, RESERVED)
             raise AssemblyError(
                 f"unknown instruction '{token.text}'",
                 line=token.line,
                 col=token.col,
                 length=len(token.text),
-                hint="instructions: " + " ".join(sorted(RESERVED)),
+                hint=(
+                    f"did you mean '{guess}'?"
+                    if guess
+                    else "instructions: " + " ".join(sorted(RESERVED))
+                ),
             )
 
     def _push(self, at: Token, arg: Token) -> None:
