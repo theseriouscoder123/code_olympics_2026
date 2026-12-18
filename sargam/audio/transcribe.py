@@ -32,7 +32,11 @@ PHRASE_GAP = 0.11
 MIN_NOTE = 0.03  # sounding stretches shorter than this are clicks or noise, not notes
 HOP = 0.002  # loudness envelope resolution
 LOUDNESS_WINDOW = 0.006
-SILENCE_RATIO = 0.1  # "silent" = below this fraction of a typical note's loudness
+# A frame is "sounding" when it rises this far from the background towards a typical note's level.
+# The background is the quietest loudness nearby: zero for a clean stereo melody channel, or the
+# drone's level when a mono export has mixed the drone in.
+SOUNDING_RATIO = 0.3
+BACKGROUND_WINDOW = 2.2  # longer than the longest note (tempo <= 2 s), so it always spans a gap
 
 MIN_HZ = 55.0  # below mandra Sa of the lowest allowed tonic (C3 -> C2 = 65 Hz)
 MAX_HZ = 2100.0  # above taar Ni of the highest allowed tonic (B4 -> A#6 = 1865 Hz)
@@ -81,7 +85,8 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
         return []
     # A typical note's loudness, robust to a few louder or quieter notes and to long silences.
     level = np.percentile(loud[loud > 0.05 * np.max(loud)], 75)
-    sounding = loud > SILENCE_RATIO * level
+    background = _rolling_min(loud, max(1, int(BACKGROUND_WINDOW * rate / hop)))
+    sounding = loud > background + SOUNDING_RATIO * np.maximum(level - background, 0)
 
     phrases: list[list[Segment]] = []
     current: list[Segment] = []
@@ -112,6 +117,12 @@ def _loudness(signal: np.ndarray, rate: int) -> np.ndarray:
     power = np.concatenate([[0.0], np.cumsum(signal**2)])
     starts = np.arange(0, max(0, len(signal) - window + 1), hop)
     return np.sqrt((power[starts + window] - power[starts]) / window)
+
+
+def _rolling_min(values: np.ndarray, width: int) -> np.ndarray:
+    """Minimum over a centred window of `width` frames (edges padded with the edge value)."""
+    padded = np.pad(values, (width // 2, width - 1 - width // 2), mode="edge")
+    return np.lib.stride_tricks.sliding_window_view(padded, width).min(axis=1)
 
 
 def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
