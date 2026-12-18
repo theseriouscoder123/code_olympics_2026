@@ -1,8 +1,8 @@
 """Text -> Program: the header (raga, tonic, tempo) and the body as phrases of notes.
 
-The lexer only knows notation: it checks that every token is a well-formed note and records where it came
-from. Whether a note *belongs* in the raga is the grammar's job (grammar.py), so the two kinds of mistakes
-get different, more precise messages.
+The lexer only knows notation: it checks that every token is a well-formed note and records where it
+came from. Whether a note *belongs* in the raga is the grammar's job (grammar.py), so the two kinds
+of mistakes get different, more precise messages.
 """
 
 from __future__ import annotations

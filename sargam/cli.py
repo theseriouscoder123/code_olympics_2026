@@ -1,7 +1,7 @@
 """Command-line interface: `sargam <command> ...`.
 
-Every user mistake surfaces as a SargamError and is printed with its location and hint; exit codes are
-0 = ok, 1 = Sargam error (notation, grammar, runtime, audio), 2 = usage error (argparse).
+Every user mistake surfaces as a SargamError and is printed with its location and hint; exit codes
+are 0 = ok, 1 = Sargam error (notation, grammar, runtime, audio), 2 = usage error (argparse).
 """
 
 from __future__ import annotations
@@ -11,9 +11,11 @@ import sys
 from pathlib import Path
 
 from sargam import __version__
-from sargam.errors import SargamError
+from sargam.decoder import Instruction, Op, decode
+from sargam.errors import SargamError, SargamRuntimeError
 from sargam.lexer import parse
 from sargam.ragas import RAGAS
+from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
 
 def read_source(path: str) -> str:
@@ -35,11 +37,43 @@ def cmd_ragas(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_program(path: str) -> list[Instruction]:
+    """Read, parse, grammar-check and decode a .sargam file."""
+    return decode(parse(read_source(path)))
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     program = parse(read_source(args.file))
-    raga = program.header.raga
-    print(f"ok: {len(program.phrases)} phrases in {raga.title}")
+    instructions = decode(program)
+    print(f"ok: {len(instructions)} phrases in {program.header.raga.title}, no besur notes")
     return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    instructions = load_program(args.file)
+    machine = Machine(instructions, input_text=_program_input(args, instructions))
+    machine.max_steps = args.max_steps
+    try:
+        machine.run()
+    except SargamRuntimeError:
+        # Show what the program printed before it failed; it usually explains how far it got.
+        _write_output(machine)
+        raise
+    _write_output(machine)
+    return 0
+
+
+def _program_input(args: argparse.Namespace, instructions: list[Instruction]) -> str:
+    if args.input is not None:
+        return read_source(args.input)
+    if any(ins.op is Op.READ for ins in instructions):
+        return sys.stdin.read()
+    return ""
+
+
+def _write_output(machine: Machine) -> None:
+    sys.stdout.write("".join(machine.output))
+    sys.stdout.flush()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,10 +90,36 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="check a program's notation and grammar")
     check.add_argument("file", help="a .sargam source file")
     check.set_defaults(handler=cmd_check)
+
+    run = commands.add_parser("run", help="run a program")
+    run.add_argument("file", help="a .sargam source file")
+    run.add_argument("--input", metavar="FILE", help="text the program reads (default: stdin)")
+    run.add_argument(
+        "--max-steps",
+        type=_positive_int,
+        default=DEFAULT_MAX_STEPS,
+        metavar="N",
+        help=f"stop after N instructions (default {DEFAULT_MAX_STEPS:,})",
+    )
+    run.set_defaults(handler=cmd_run)
     return parser
 
 
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a positive whole number")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
+    # Programs may print any Unicode; a legacy console encoding must not turn that into a traceback.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
@@ -70,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _source_for_error(args: argparse.Namespace) -> str | None:
-    # Re-read the file only to show the offending line; if that fails too, show the error without it.
+    # Re-read the file only to show the offending line; if that fails, show the bare error.
     path = getattr(args, "file", None)
     if path is None:
         return None

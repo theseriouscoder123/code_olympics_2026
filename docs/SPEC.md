@@ -154,7 +154,7 @@ Phrases with s1 ≠ 0 other than `PUSH` must have exactly 2 notes; extra notes a
 | 0, -3 | `OUTN` | a → | Print a as decimal (no newline) |
 | 0, +4 | `STORE` | v addr → | `mem[addr] = v` (mem is a dict, default 0) |
 | 0, -4 | `LOAD` | addr → v | `v = mem[addr]` |
-| 0, 0 | `INC` | → c | Read one char from stdin, push its code point, or -1 at EOF |
+| 0, 0 | `READ` | → c | Read one char of input, push its code point, or -1 at EOF |
 
 Three-note `s1 = 0` phrases only (4+ notes → error).
 
@@ -303,3 +303,22 @@ tests/
 3. Whether raga identification from the prelude is unique for the v1 set (Bhupali ⊂ Yaman as note sets — the
    prelude plays the *full aaroh*, so the count of notes disambiguates).
 4. Taal lint design (Tier 3).
+
+## 13. Decisions made during the build
+
+Recorded here as they are made; they override anything above that disagrees.
+
+1. **Input op is `READ`** (was `INC`, which read like "increment"). Mnemonic `read`.
+2. **Lexer leniency:** a missing final `,` is accepted (the formatter adds it back). An empty phrase
+   (`, ,`) is a syntax error. Header keys are `raag`, `sa`, `tempo` only; unknown or repeated keys are errors.
+3. **`sa` range:** C3–B4, so mandra and taar notes stay audible and trackable. Stored in canonical sharp
+   spelling (`Db4` → `C#4`). **`tempo`** range: 0.05–2.0 s.
+4. **Repeated-note phrases:** exactly three notes. `S S` alone is a decode error ("incomplete"), with a hint.
+5. **Besur hints** suggest the raga's notes just below and above the wrong note (wrapping at Sa).
+6. **Digits** may be written in any octave (octave ignored), so the composer can keep leaps ≤ 4.
+7. **Runtime:** `LOOP`/`END` on an empty stack are stack underflows. Values are capped at 14,000 bits so
+   `MUL` cannot exhaust memory and `OUTN` can always print. `OUTC` rejects negatives, values above
+   0x10FFFF and UTF-16 surrogates.
+8. **`sargam run` input:** `--input FILE`, otherwise stdin is read only if the program contains `READ`.
+   Program output is written exactly as produced (no newline added). On a runtime error, output printed
+   so far is shown, then the error.

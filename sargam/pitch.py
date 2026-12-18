@@ -1,6 +1,6 @@
 """Western note names <-> frequencies, for the `sa` header (the tonic used when rendering audio).
 
-Sargam itself is key-independent; only the audio layer needs to know where Sa sits in absolute pitch.
+Sargam itself is key-independent; only the audio layer needs to know Sa's absolute pitch.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ _NAME_RE = re.compile(r"^([A-Ga-g])([#b]?)(-?\d)$")
 _LETTER_SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 _SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
-# Sa must leave room for the mandra and taar octaves to stay audible and inside YIN's reliable range.
+# Sa must leave room for the mandra and taar octaves to stay audible and pitch-trackable.
 MIN_SA_MIDI = 48  # C3
 MAX_SA_MIDI = 71  # B4
 

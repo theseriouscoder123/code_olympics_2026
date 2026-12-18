@@ -46,3 +46,43 @@ def test_usage_error_exits_2():
     with pytest.raises(SystemExit) as info:
         main(["nonsense"])
     assert info.value.code == 2
+
+
+def test_run_prints_output(tmp_path, capsys):
+    from helpers import assemble
+
+    path = write(tmp_path, assemble("yaman", [("push", 72), "outc", ("push", 105), "outc"]))
+    assert main(["run", path]) == 0
+    assert capsys.readouterr().out == "Hi"
+
+
+def test_run_with_input_file(tmp_path, capsys):
+    from helpers import assemble
+
+    path = write(tmp_path, assemble("bhupali", ["read", "outc"]))
+    data = write(tmp_path, "Z", name="in.txt")
+    assert main(["run", path, "--input", data]) == 0
+    assert capsys.readouterr().out == "Z"
+
+
+def test_run_runtime_error_keeps_output(tmp_path, capsys):
+    from helpers import assemble
+
+    path = write(tmp_path, assemble("bhupali", [("push", 65), "outc", "add"]))
+    assert main(["run", path]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == "A"
+    assert "runtime error: 'add' needs 2 value(s)" in captured.err
+
+
+def test_check_reports_besur(tmp_path, capsys):
+    path = write(tmp_path, "raag bhupali\n---\nS R M ,\n")
+    assert main(["check", path]) == 1
+    assert "besur: 'M' (tivra Ma) is not in Raag Bhupali" in capsys.readouterr().err
+
+
+def test_bad_max_steps_is_usage_error(tmp_path):
+    path = write(tmp_path, "raag bhupali\n---\n")
+    with pytest.raises(SystemExit) as info:
+        main(["run", path, "--max-steps", "0"])
+    assert info.value.code == 2

@@ -1,8 +1,8 @@
 """Error types for every stage of Sargam.
 
-Every problem a user can cause (bad notation, a besur note, a runtime fault, a broken WAV) is raised as a
-subclass of SargamError. The CLI catches only SargamError and prints it with `render`; anything else that
-escapes is a bug in Sargam, not in the user's program.
+Every problem a user can cause (bad notation, a besur note, a runtime fault, a broken WAV) is raised
+as a subclass of SargamError. The CLI catches only SargamError and prints it with `render`; anything
+else that escapes is a bug in Sargam, not in the user's program.
 """
 
 from __future__ import annotations

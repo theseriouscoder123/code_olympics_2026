@@ -1,8 +1,8 @@
 """Swaras (notes) and ragas as plain data.
 
-A raga here is a note set plus direction rules; adding a raga means adding an entry to RAGAS, not code.
-Positions count scale degrees *within the raga*, so steps (and therefore instructions) are the same in every
-key and mean "move N notes along this raga", exactly as a musician thinks of a phrase.
+A raga here is a note set plus direction rules; adding a raga means adding an entry to RAGAS, not
+code. Positions count scale degrees *within the raga*, so steps (and therefore instructions) are the
+same in every key and mean "move N notes along this raga", exactly as a musician thinks of a phrase.
 """
 
 from __future__ import annotations
@@ -46,8 +46,8 @@ def note_token(pc: int, octave: int) -> str:
 class Raga:
     """A melodic framework used as a grammar.
 
-    `aaroh` / `avroh` are the pitch classes allowed when ascending / descending, each in ascending order within
-    one octave and starting with Sa (0). v1 ragas are symmetric, so `scale` is the aaroh.
+    `aaroh` / `avroh` are the pitch classes allowed when ascending / descending, each in ascending
+    order within one octave, starting with Sa (0). v1 ragas are symmetric, so `scale` = aaroh.
     """
 
     name: str
@@ -71,7 +71,7 @@ class Raga:
         return pc in self.scale
 
     def index_of(self, pc: int) -> int:
-        """Scale degree of a pitch class within one octave (0 = Sa). Raises ValueError if not in the raga."""
+        """Scale degree of a pitch class within one octave (0 = Sa); ValueError if not in raga."""
         return self.scale.index(pc)
 
     def position(self, pc: int, octave: int) -> int:
@@ -79,7 +79,7 @@ class Raga:
         return octave * self.size + self.index_of(pc)
 
     def note_at(self, position: int) -> tuple[int, int]:
-        """Inverse of `position`: (pitch class, octave). Octave may fall outside the playable range."""
+        """Inverse of `position`: (pitch class, octave). The octave may be out of playable range."""
         octave, index = divmod(position, self.size)
         return self.scale[index], octave
 
@@ -92,8 +92,8 @@ class Raga:
     def neighbours(self, pc: int) -> list[int]:
         """The raga's notes just below and just above `pc` (wrapping at Sa); used for besur hints.
 
-        A musician fixing a wrong note reaches for the allowed notes on either side, so suggest those rather
-        than the single closest one.
+        A musician fixing a wrong note reaches for the allowed notes on either side, so suggest
+        those rather than the single closest one.
         """
         below = max((other for other in self.scale if other < pc), default=self.scale[-1])
         above = min((other for other in self.scale if other > pc), default=0)
@@ -120,7 +120,7 @@ RAGAS: dict[str, Raga] = {
 
 
 def _validate_registry() -> None:
-    # Guard the assumptions the rest of the language relies on, so a bad edit fails loudly at import.
+    # Guard the assumptions the rest of the language relies on, so a bad edit fails at import.
     for raga in RAGAS.values():
         assert raga.scale[0] == 0, f"{raga.name}: scale must start on Sa"
         assert list(raga.scale) == sorted(set(raga.scale)), f"{raga.name}: scale must ascend"
