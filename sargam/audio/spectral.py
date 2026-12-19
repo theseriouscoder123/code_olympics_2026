@@ -25,6 +25,7 @@ FFT_SIZE = 1 << 16  # zero-padded, so peaks can be located to a small fraction o
 QUIET_MIN = 0.06  # seconds; a background stretch must be at least this long to measure its spectrum
 NEIGHBOURS = 4  # background stretches nearest a note; the drone changes as its strings are plucked
 OVERSUBTRACT = 1.5  # remove a little more than the measured background, to cover a fresh pluck
+PIECE_SECONDS = 0.15  # long notes are measured in pieces of about this length
 HARMONICS = 8
 STEPS_PER_SEMITONE = 40  # resolution of the log-frequency grid the harmonic sum works on
 CANDIDATE_STEP = 4  # candidates every 1/10 semitone
@@ -46,12 +47,26 @@ class BackgroundPitch:
         self._build_grid()
 
     def pitch(self, start: int, end: int, at: float) -> float:
-        """Pitch (fractional MIDI) of the note in samples [start, end)."""
-        note = self.signal[start:end]
-        trim = len(note) // 5  # skip attack and release
-        steady = note[trim : len(note) - trim]
+        """Pitch (fractional MIDI) of the note in samples [start, end).
+
+        A long note is measured in pieces and the median taken. Over a whole long note a vibrato
+        is resolved into sidebands either side of the true pitch, and a peak can land on one; a
+        short piece sees the vibrato only as a slight blur, and the median of the pieces cancels it.
+        """
+        trim = (end - start) // 5  # skip attack and release
+        first, last = start + trim, end - trim
+        piece = int(PIECE_SECONDS * self.rate)
+        count = max(1, (last - first) // piece)
+        size = (last - first) // count
+        pitches = [
+            self._measure(first + i * size, first + (i + 1) * size, start, end, at)
+            for i in range(count)
+        ]
+        return float(np.median(pitches))
+
+    def _measure(self, a: int, b: int, start: int, end: int, at: float) -> float:
         residual = np.maximum(
-            _spectrum(steady) - OVERSUBTRACT * self._background(start, end, len(steady)), 0.0
+            _spectrum(self.signal[a:b]) - OVERSUBTRACT * self._background(start, end, b - a), 0.0
         )
         if not np.any(residual > 0):
             raise AudioError(f"no clear pitch in the note at {at:.2f}s")

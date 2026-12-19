@@ -55,12 +55,16 @@ def prelude_positions(program: Program) -> list[tuple[int, int]]:
 
 
 def render(
-    program: Program, sample_rate: int = SAMPLE_RATE, meend: bool = False
+    program: Program,
+    sample_rate: int = SAMPLE_RATE,
+    meend: bool = False,
+    human: int | None = None,
 ) -> tuple[np.ndarray, int]:
     """Program -> (int16 samples shaped (n, 2), sample rate).
 
     With `meend`, close notes within a phrase are joined by glides, as a singer would join them.
     The prelude is always played plainly: it is the announcement the transcriber calibrates on.
+    With `human` (a seed), the melody is sung by a simulated, imperfect person (see human.py).
     """
     header = program.header
     sa_midi = parse_note_name(header.sa)
@@ -85,6 +89,11 @@ def render(
     pieces.append(_silence(TAIL, sample_rate))
 
     melody = np.concatenate(pieces) * MELODY_PEAK
+    if human is not None:
+        from .human import sing  # human.py builds on this module
+
+        sung = sing(program, sample_rate, human)[: len(melody)]
+        melody = np.pad(sung, (0, len(melody) - len(sung))) * MELODY_PEAK
     sa_hz = midi_to_hz(sa_midi)
     accompaniment = tanpura(sa_hz, len(melody), sample_rate)
     if header.taal:
@@ -144,14 +153,22 @@ def _legato(
         pitch[start : start + glide] = midis[index - 1] + (midis[index] - midis[index - 1]) * shape
     gap = int(round(ARTICULATION_GAP * sample_rate))
     sounding = len(pitch) - gap
-    freq = 440.0 * 2 ** ((pitch[:sounding] - 69) / 12)
+    tone = voice(pitch[:sounding], sample_rate)
+    return np.concatenate([tone * _envelope(sounding, sample_rate), np.zeros(gap)])
+
+
+def voice(pitch: np.ndarray, sample_rate: int) -> np.ndarray:
+    """The melody's timbre following a pitch curve (fractional MIDI, one value per sample).
+
+    The phase is the running sum of the frequency, so the tone never jumps as the pitch moves.
+    """
+    freq = 440.0 * 2 ** ((pitch - 69) / 12)
     phase = 2 * np.pi * np.cumsum(freq) / sample_rate
-    tone = np.zeros(sounding)
+    tone = np.zeros(len(pitch))
     for number, amplitude in enumerate(HARMONICS, start=1):
         audible = freq * number < sample_rate * 0.45  # skip partials that would alias
         tone += amplitude * np.sin(number * phase) * audible
-    tone /= sum(HARMONICS)
-    return np.concatenate([tone * _envelope(sounding, sample_rate), np.zeros(gap)])
+    return tone / sum(HARMONICS)
 
 
 def _samples(seconds: float, sample_rate: int) -> int:

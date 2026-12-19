@@ -574,3 +574,21 @@ Recorded here as they are made; they override anything above that disagrees.
 33. **Debugger** (`sargam debug`, `sargam/debug.py`): commands from a stream (scriptable, testable); a
     prompt only on a terminal. Breakpoints are source lines; `next` runs until the call depth returns;
     program input comes from `--input`, never from the command stream.
+34. **Human performance** (`play --human SEED`, `audio/human.py`): onsets jitter N(0, 5% of a beat, at
+    most 25 ms) clipped at 2σ; tempo wanders ±4% over a 23 s cycle (not with a taal: the tabla keeps
+    time); each note's pitch N(0, 0.08 semitone) clipped at 2σ; tuning starts on the drone's Sa and
+    drifts ±0.35 semitone over a 41 s cycle; vibrato 0.18 semitone at 5.5 Hz on notes ≥ 0.3 s; level
+    0.75–1; attack 8–24 ms; a silence of a fifth of a beat (at most 40 ms) before each note (a
+    repeated note is re-sung, and in a room its echo must not fill the break).
+    Drone and tabla stay the machine's. `listen`:
+    (a) `Tuning` names each note against Sa + the median error of the notes of the last 2.5 s (at
+        least 3), seeded from the prelude; a machine performance has zero error, so nothing changes;
+    (b) a pitch between a raga note and a non-raga note, within 0.6 semitone of the raga note, is
+        heard as the raga note (as a listener does); otherwise nearest within 0.4 as before;
+    (c) the beat is the median prelude onset gap; the prelude, too, is split into beats, and its
+        notes are judged against a linear drift from Sa to upper Sa;
+    (d) the spectral (mono) pitch of a long note is the median over ~0.15 s pieces: one FFT over a
+        long note resolves vibrato into sidebands, and a peak can land on one.
+    Measured: 72/72 (6 examples × stereo/mono/room × 4 seeds); Sa C3/B4 × tempo 0.1/0.4/1.0 × 2 seeds
+    × stereo/mono 22/24 (the two failures: B4, 1 s per note, mono, notes judged ~0.45 semitone off).
+    With 0.1 semitone intonation the extremes drop to about 20/24: the model is a careful singer.

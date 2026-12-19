@@ -13,6 +13,7 @@ Steps (SPEC section 7.2):
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,6 +61,11 @@ ACCOMPANIED = 0.01
 MIN_HZ = 55.0  # below mandra Sa of the lowest allowed tonic (C3 -> C2 = 65 Hz)
 MAX_HZ = 2100.0  # above taar Ni of the highest allowed tonic (B4 -> A#6 = 1865 Hz)
 YIN_THRESHOLD = 0.15
+# The tuning reference follows the notes of the last few seconds (at least a few notes): long
+# enough that one wayward note barely moves it, short enough to keep up with a drifting singer.
+TUNING_SECONDS = 2.5
+RAGA_PULL = 0.6  # a pitch this close to a raga note, with a non-raga note on its other side
+TUNING_NOTES = 3
 MAX_DETUNE = 0.4  # semitones a note may sit away from the expected pitch before we give up
 
 
@@ -87,7 +93,8 @@ def transcribe_text(path: str | Path) -> str:
     prelude, body = phrases[0], phrases[1:]
     sa, raga = calibrate(prelude)
     tempo = measure_tempo(phrases)
-    notes = [[_to_note(segment, sa) for segment in phrase] for phrase in body]
+    tuning = Tuning(sa, prelude, raga.scale)
+    notes = [[tuning.note(segment) for segment in phrase] for phrase in body]
     taal = _hear_taal(samples, rate, body, tempo)
     return render(raga.name, midi_to_name(round(sa)), tempo, notes, taal.name if taal else None)
 
@@ -189,32 +196,40 @@ def _drop_blips(phrases: list[list[Segment]]) -> list[list[Segment]]:
 def _split_legato(
     phrases: list[list[Segment]], measure: Callable[[int, int, float], float], rate: int
 ) -> list[list[Segment]]:
-    """Separate notes sung in one breath: joined by a meend, they sound as one long stretch.
+    """Separate notes that sound as one long stretch: joined by a meend, or by an echo.
 
     No gap and no attack separates them, but every note still lasts one beat, and the prelude
-    (always played plainly) says how long a beat is, and how much of it sounds in this recording
-    (echoes lengthen notes; quiet tails shorten them). So a stretch that sounds for n beats is cut
-    into n pieces, each measured after its glide. Neighbouring pieces with the same pitch are
-    joined again: a single note held long by an echo stays one note.
+    says how long a beat is (the median gap between its onsets, which one merged pair cannot
+    move), and how much of it sounds in this recording (echoes lengthen notes; quiet tails shorten
+    them). So a stretch that sounds for n beats is cut into n pieces, each measured after its
+    glide. Neighbouring pieces with the same pitch are joined again: a single note held long by an
+    echo stays one note. The prelude itself is split the same way, before the raga is identified.
     """
     prelude = phrases[0]
     if len(prelude) < 2:
         return phrases
-    beat = (prelude[-1].start - prelude[0].start) / (len(prelude) - 1)
+    beat = float(np.median(np.diff([note.start for note in prelude])))
     silent = beat - float(np.median([note.end - note.start for note in prelude[:-1]]))
-    result = [prelude]
-    for phrase in phrases[1:]:
-        notes: list[Segment] = []
-        for index, segment in enumerate(phrase):
-            # Up to the next stretch's start if there is one: that is exact, whatever the echo.
-            if index + 1 < len(phrase):
-                span = phrase[index + 1].start - segment.start
-            else:
-                span = segment.end - segment.start + silent
-            count = max(1, int(round(span / beat)))
-            notes += _legato_notes(segment, count, beat, measure, rate)
-        result.append(notes)
-    return result
+    return [_split_stretches(phrase, beat, silent, measure, rate) for phrase in phrases]
+
+
+def _split_stretches(
+    phrase: list[Segment],
+    beat: float,
+    silent: float,
+    measure: Callable[[int, int, float], float],
+    rate: int,
+) -> list[Segment]:
+    notes: list[Segment] = []
+    for index, segment in enumerate(phrase):
+        # Up to the next stretch's start if there is one: that is exact, whatever the echo.
+        if index + 1 < len(phrase):
+            span = phrase[index + 1].start - segment.start
+        else:
+            span = segment.end - segment.start + silent
+        count = max(1, int(round(span / beat)))
+        notes += _legato_notes(segment, count, beat, measure, rate)
+    return notes
 
 
 def _legato_notes(
@@ -420,9 +435,14 @@ def calibrate(prelude: list[Segment]) -> tuple[float, Raga]:
     if not MIN_SA_MIDI - 0.5 <= sa <= MAX_SA_MIDI + 0.5:
         raise _prelude_error(f"its Sa ({midi_to_name(round(sa))}) is outside the supported range")
 
+    # A singer may drift while announcing the raga: the octave from Sa to upper Sa shows by how
+    # much, so judge the notes between against a tuning that moves steadily from one to the other.
+    drift = last - first - 12
+    span = prelude[-1].start - prelude[0].start
     scale = []
     for segment in prelude[:-1]:
-        semitones = segment.midi - sa
+        moved = drift * ((segment.start - prelude[0].start) / span - 0.5) if span > 0 else 0.0
+        semitones = segment.midi - sa - moved
         if abs(semitones - round(semitones)) > MAX_DETUNE:
             raise _prelude_error(f"the note at {segment.start:.2f}s is between two notes")
         scale.append(round(semitones))
@@ -451,16 +471,51 @@ def measure_tempo(phrases: list[list[Segment]]) -> float:
     return tempo
 
 
-def _to_note(segment: Segment, sa: float) -> tuple[int, int]:
-    # Notes outside the raga are kept as heard; the grammar reports them when the program runs.
-    semitones = segment.midi - sa
-    nearest = round(semitones)
-    if abs(semitones - nearest) > MAX_DETUNE:
-        raise AudioError(
-            f"the note at {segment.start:.2f}s is out of tune "
-            f"({semitones - nearest:+.2f} semitones from the nearest note)"
-        )
-    octave, pc = divmod(nearest, 12)
-    if not MIN_OCTAVE <= octave <= MAX_OCTAVE:
-        raise AudioError(f"the note at {segment.start:.2f}s is outside the three octaves")
-    return pc, octave
+class Tuning:
+    """Names notes relative to Sa, following a performer whose tuning drifts.
+
+    A machine stays exactly on the Sa the prelude announced. A person singing does not: over a
+    minute the whole performance can sink or rise by a third of a semitone, while each note is
+    also a little off on its own. Judged against the prelude's Sa alone, a drifting singer's notes
+    would soon fall between two notes. So the reference follows the drift: it is Sa plus the
+    median of how far the notes of the last few seconds sat from their nearest notes. A single
+    wayward note barely moves a median; a slow drift moves it steadily.
+    """
+
+    def __init__(self, sa: float, prelude: list[Segment], scale: tuple[int, ...] = ()) -> None:
+        self.sa = sa
+        self.scale = scale
+        self.recent: deque[tuple[float, float]] = deque()  # (time, error) of recent notes
+        for segment in prelude:  # the prelude's notes are known to sit on the scale
+            self._remember(segment.start, segment.midi - sa - round(segment.midi - sa))
+
+    def _remember(self, time: float, error: float) -> None:
+        self.recent.append((time, error))
+        while len(self.recent) > TUNING_NOTES and time - self.recent[0][0] > TUNING_SECONDS:
+            self.recent.popleft()
+
+    def note(self, segment: Segment) -> tuple[int, int]:
+        # Notes outside the raga are kept as heard; the grammar reports them when the program runs.
+        offset = float(np.median([error for _, error in self.recent]))
+        semitones = segment.midi - self.sa - offset
+        nearest, allowed = self._hear(semitones)
+        if abs(semitones - nearest) > allowed:
+            raise AudioError(
+                f"the note at {segment.start:.2f}s is out of tune "
+                f"({semitones - nearest:+.2f} semitones from the nearest note)"
+            )
+        self._remember(segment.start, offset + semitones - nearest)
+        octave, pc = divmod(nearest, 12)
+        if not MIN_OCTAVE <= octave <= MAX_OCTAVE:
+            raise AudioError(f"the note at {segment.start:.2f}s is outside the three octaves")
+        return pc, octave
+
+    def _hear(self, semitones: float) -> tuple[int, float]:
+        """The note heard, and how far from it the pitch may be: the nearest note, within
+        MAX_DETUNE; but a pitch between a note of the raga and a note outside it is heard, as a
+        listener hears it, as the raga's note, within RAGA_PULL."""
+        below = int(np.floor(semitones))
+        in_raga = [note for note in (below, below + 1) if note % 12 in self.scale]
+        if len(in_raga) == 1 and abs(semitones - in_raga[0]) <= RAGA_PULL:
+            return in_raga[0], RAGA_PULL
+        return round(semitones), MAX_DETUNE

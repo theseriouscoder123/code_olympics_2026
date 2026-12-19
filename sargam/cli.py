@@ -146,7 +146,16 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
 
 SCORE_MAX_STEPS = 200_000  # enough for every example; a score is drawn whether or not it ends
+HUMAN_HELP = "sung by a simulated imperfect person: timing, tuning drift, vibrato (seeded)"
 MEEND_HELP = "sing legato: glide between close notes, with no gap between them"
+
+
+def _human(args: argparse.Namespace) -> int | None:
+    if args.human is not None and args.meend:
+        raise SargamError(
+            "choose --meend or --human, not both", hint="the simulated singer does not glide yet"
+        )
+    return args.human
 
 
 def cmd_play(args: argparse.Namespace) -> int:
@@ -158,7 +167,7 @@ def cmd_play(args: argparse.Namespace) -> int:
     if args.tempo:
         header = replace(header, tempo=parse_tempo(args.tempo))
     program = replace(program, header=header)
-    samples, rate = render(program, meend=args.meend)
+    samples, rate = render(program, meend=args.meend, human=_human(args))
     output = args.output or Path(args.file).with_suffix(".wav").name
     write_wav(output, samples, rate)
     print(
@@ -244,10 +253,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
     input_text = read_source(args.input) if args.input else ""
     room = _room(args) if args.air else None
     keep = Path(args.keep) if args.keep else None
-    result = verify(text, input_text=input_text, keep=keep, room=room, meend=args.meend)
+    result = verify(
+        text, input_text=input_text, keep=keep, room=room, meend=args.meend, human=_human(args)
+    )
     phrases = len(parse(result.original).phrases)
-    where = (", legato with meend," if args.meend else "") + (
-        " through a simulated room" if room else ""
+    where = (
+        (", legato with meend," if args.meend else "")
+        + (f", sung by a simulated person (seed {args.human})," if args.human is not None else "")
+        + (" through a simulated room" if room else "")
     )
     print(f"played {args.file}{where}: {result.seconds:.1f} s of audio, {phrases} phrases")
     if text.replace("\r\n", "\n") != result.original:
@@ -488,6 +501,7 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--sa", metavar="NOTE", help="override the tonic, e.g. D4")
     play.add_argument("--tempo", metavar="SEC", help="override seconds per note")
     play.add_argument("--meend", action="store_true", help=MEEND_HELP)
+    play.add_argument("--human", type=int, metavar="SEED", help=HUMAN_HELP)
 
     debug = command("debug", cmd_debug, "step through a program, phrase by phrase")
     debug.add_argument("--input", metavar="FILE", help="input text for the program's 'read'")
@@ -515,6 +529,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
     verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
     verify_cmd.add_argument("--meend", action="store_true", help=MEEND_HELP)
+    verify_cmd.add_argument("--human", type=int, metavar="SEED", help=HUMAN_HELP)
     verify_cmd.add_argument(
         "--air", action="store_true", help="send the audio through a simulated room first"
     )

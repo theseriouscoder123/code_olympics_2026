@@ -454,6 +454,34 @@ PASS  listen recovered the source byte for byte
 PASS  both run to the same output (14 characters)
 ```
 
+### A human singer
+
+`play` is a machine: every note exactly in tune and on the beat. A person is neither, and `listen`
+should not depend on it. `sargam play --human SEED` sings the melody as a careful amateur would, with
+random but repeatable imperfections:
+
+- every note starts a little early or late, and the tempo slowly speeds up and relaxes;
+- every note is a little sharp or flat, and the whole performance slowly drifts by up to a third of
+  a semitone away from the tonic and back;
+- longer notes get vibrato, and loudness and attacks vary.
+
+Four things in `listen` make that work. It names notes against a tuning that follows the singer (Sa
+plus the median error of the last few seconds of notes), so a slow drift is followed while one wayward
+note is not. It hears in the raga's context: a pitch that falls between a note of the raga and a note
+outside it is heard as the raga's note, as a listener would hear it. It takes the beat as the median
+gap between the prelude's onsets, so one slip cannot skew it. And it splits any stretch that lasts
+several beats, in the prelude as in the body, so two notes run together are still two notes.
+
+```console
+$ sargam verify examples/hello_khamaj.sargam --human 7 --air
+played examples/hello_khamaj.sargam, sung by a simulated person (seed 7), through a simulated room: 32.5 s of audio, 31 phrases
+PASS  listen recovered the source byte for byte
+PASS  both run to the same output (14 characters)
+```
+
+Real voices are next: [recordings/HOW_TO_RECORD.md](recordings/HOW_TO_RECORD.md) explains how to
+record a performance for `listen`.
+
 ### Taal: rhythm, and a tabla that `listen` can hear
 
 A raga is half the story; the other half is *taal*, the rhythmic cycle. A program may name one in its header
@@ -565,9 +593,9 @@ It is slower than a 1960s modem: one to two seconds of melody per byte.
 | `sargam debug FILE [--input F]` | step through a program with breakpoints, watching the stack |
 | `sargam score FILE [-o F.html] [--listen F.wav]` | draw the program as a score (with a recording's spectrogram) |
 | `sargam midi FILE [-o F.mid] [--meend]` | the performance as a MIDI file |
-| `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S] [--meend]` | render as music (`--meend`: legato, with glides) |
+| `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S] [--meend \| --human SEED]` | render as music (`--meend`: legato with glides; `--human`: a simulated imperfect singer) |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
-| `sargam verify FILE [--input F] [--keep F.wav] [--air] [--meend]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
+| `sargam verify FILE [--input F] [--keep F.wav] [--air] [--meend \| --human SEED]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
 | `sargam air F.wav -o G.wav [--noise DB] [--reverb SEC]` | what a microphone in a room would record from F.wav |
 | `sargam seal FILE [-w] [-o F]` | append a tihai: a checksum played three times, checked by `listen` and `check` |
 | `sargam encode FILE --raag R [-o F]` | any file as a sealed raga that prints its bytes |
@@ -619,8 +647,9 @@ clock drift, legato, taal) and writes the results to [docs/ROBUSTNESS.md](docs/R
 - **Ragas are simplified.** Real ragas also have characteristic phrases (*pakad*), emphasised notes and
   ornaments (*meend*, *gamak*). Sargam models the note set, direction rules, forbidden moves and leap
   limits only. Meend (gliding) is performed and understood; gamak (oscillation) is not.
-- **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices drift in
-  pitch and do not keep an exact beat, which `listen` relies on to separate notes joined by a glide.
+- **Human performances are simulated, not yet recorded.** `play --human` models timing jitter, tempo
+  wander, tuning drift and vibrato, and `listen` handles them; a real voice adds breathiness, sliding
+  into notes and larger timing changes, which are untested until real recordings are in.
 - **Rooms have limits** (measured in [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md)). Every program survives
   noise down to 15 dB SNR, RT60 up to 0.5 s, speakers with no bass below 800 Hz and 2% clock drift;
   beyond that (10 dB SNR, RT60 1.2 s, a microphone far from the speaker, 5% drift) some or all fail.
@@ -648,7 +677,7 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish, analysis, quine, tihai,
                encode, taal, explain, debug, score, midi, performance (timeline), formatter, suggest,
                cli; ragas.py + ragas.toml (the ragas, as data)
-sargam/audio/  synth (play), transcribe (listen), spectral (pitch under a drone), channel (the room),
+sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), spectral (pitch under a drone), channel (the room),
                tabla, rhythm (hearing the taal), roundtrip (verify), wavfile
 tools/         robustness.py (writes docs/ROBUSTNESS.md)
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
