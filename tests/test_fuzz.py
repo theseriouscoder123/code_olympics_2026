@@ -20,6 +20,7 @@ from sargam.errors import SargamError
 from sargam.formatter import canonical, render as render_source
 from sargam.lexer import parse
 from sargam.ragas import RAGAS, get_raga
+from sargam.tihai import read_seal
 from sargam.vm import run
 
 # Building blocks for random inputs: valid tokens mixed with near-misses and junk.
@@ -94,6 +95,7 @@ def test_random_grammatical_programs_run_cleanly(seed):
         phrases.append(phrase)
     text = render_source(raga.name, "C#4", 0.2, phrases)
     must_be_clean(lambda: run(decode(parse(text)), input_text="abc", max_steps=5_000))
+    must_be_clean(lambda: read_seal(parse(text)))  # `check` and `listen` look for a tihai
 
 
 @pytest.mark.parametrize("seed", range(150))

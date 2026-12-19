@@ -517,3 +517,12 @@ Recorded here as they are made; they override anything above that disagrees.
     note's attack. The loudness window grew from 6 to 10 ms (a 65 Hz note flickered in 6 ms windows once a
     background raised the threshold). Onset splitting handles reverberation. Stress result: every note of
     every raga at tonics C3–B4, tempos 0.1–1.0 s, 8–48 kHz and 15–30 dB noise, all byte-exact in mono.
+26. **Tihai and file encoding** (`sargam/tihai.py`, `sargam/encode.py`): a seal is `push (0x7A1 << 16 | CRC-16)`
+    of the canonical body (raga name and notes only; tonic and tempo are performance), composed as 1–3
+    phrases (asymmetric ragas may need `push a push b add`) and repeated three times. Reading tries block
+    sizes 1–3 and accepts a value two copies agree on, so one damaged copy is outvoted. A mismatch makes
+    `check` and `listen` exit 1, and `listen --run` and `decode` refuse to run. `encode` packs 12 bytes per
+    number (with a leading 1 so trailing zero bytes survive), unpacked by one function; about 5.7 notes per
+    byte in pentatonic and heptatonic ragas. Unsingable constants are now split by a digit-wise search
+    for `a + b = value` with carries (linear in the number of digits), replacing a search over every split,
+    which never finished for the large numbers seals and encoding use.

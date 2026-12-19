@@ -20,6 +20,8 @@ Macros (all expand to plain instructions, see SPEC section 8):
 
 from __future__ import annotations
 
+import functools
+
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -419,11 +421,9 @@ class _Composer:
                 col=instruction.col,
                 hint="use fewer functions, or a symmetric raga",
             )
-        for part in range(1, value):
-            pieces = [
-                replace(instruction, operand=value - part),
-                replace(instruction, operand=part),
-            ]
+        split = self._split(value)
+        if split is not None:
+            pieces = [replace(instruction, operand=part) for part in split]
             if all(next(self._candidates(piece), None) is not None for piece in pieces):
                 return [*pieces, replace(instruction, op=Op.ADD, operand=None)]
         raise AssemblyError(  # pragma: no cover - no raga in the registry gets here
@@ -431,6 +431,48 @@ class _Composer:
             line=instruction.line,
             col=instruction.col,
         )
+
+    def _split(self, value: int) -> tuple[int, int] | None:
+        """Two numbers adding up to `value` whose digits the raga can sing one after another.
+
+        Digit by digit from the most significant, choosing a pair of digits and whether a carry
+        comes up from below, like long addition done backwards. Only adjacent digits interact,
+        so remembering the last digit of each number is enough, and the search is linear in the
+        number of digits (trying every split one by one is not: 10^20 has a lot of them).
+        """
+        target = _base5_digits(value)
+
+        @functools.cache
+        def solve(index: int, carry: int, last_a: int, last_b: int) -> tuple | None:
+            # `carry` must come out of the remaining positions; -1 marks "no digit written yet"
+            if index == len(target):
+                return ((), ()) if carry == 0 else None
+            for carry_in in (0, 1):
+                for a in range(DIGIT_BASE):
+                    b = target[index] + DIGIT_BASE * carry - carry_in - a
+                    if not 0 <= b < DIGIT_BASE:
+                        continue
+                    if not (self._digits_follow(last_a, a) and self._digits_follow(last_b, b)):
+                        continue
+                    next_a = a if last_a >= 0 or a else -1
+                    next_b = b if last_b >= 0 or b else -1
+                    rest = solve(index + 1, carry_in, next_a, next_b)
+                    if rest is not None:
+                        return ((a, *rest[0]), (b, *rest[1]))
+            return None
+
+        found = solve(0, 0, -1, -1)
+        solve.cache_clear()
+        if found is None:
+            return None
+        a, b = (int("".join(map(str, digits)) or "0", DIGIT_BASE) for digits in found)
+        return (max(a, b), min(a, b)) if a and b else None  # the big part first, as one writes it
+
+    def _digits_follow(self, previous: int, digit: int) -> bool:
+        """May `digit` come right after `previous` in a number? (-1: nothing written yet.)"""
+        if previous < 0 or previous == digit:
+            return True
+        return self._may_move(previous, digit)
 
     def _candidates(self, instruction: AsmInstruction) -> Iterator[list[int]]:
         """Every valid phrase for `instruction`, one per possible first note."""

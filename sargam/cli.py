@@ -19,7 +19,7 @@ from sargam import __version__
 from sargam.assembler import compose_source
 from sargam.audio.channel import Room, over_the_air
 from sargam.audio.roundtrip import verify
-from sargam.audio.synth import render
+from sargam.audio.synth import SAMPLE_RATE, render
 from sargam.audio.transcribe import transcribe_text
 from sargam.audio.wavfile import read_wav, write_wav
 from sargam.bandish import compile_bandish
@@ -31,8 +31,10 @@ from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
 from sargam.pitch import DEFAULT_SA
+from sargam.encode import decode_program, encode_bytes
 from sargam.quine import make_quine
 from sargam.ragas import RAGAS, get_raga, register_file
+from sargam.tihai import read_seal, seal
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
 SOURCE = "a .sargam source file"
@@ -117,6 +119,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     print(
         f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes{note}"
     )
+    found = read_seal(program)
+    if found is not None:
+        print(found.describe())
+        return 0 if found.intact else 1
     return 0
 
 
@@ -163,8 +169,15 @@ def cmd_listen(args: argparse.Namespace) -> int:
         f"{len(program.phrases)} phrases",
         file=sys.stderr,
     )
+    found = read_seal(program)
+    if found is not None:
+        print(found.describe(), file=sys.stderr)
     if args.output:
         write_text(args.output, text)
+    if found is not None and not found.intact:
+        if not args.output:
+            write_exact(text)  # show what was heard, but never run a damaged program
+        return 1
     if not args.run:
         if not args.output:
             write_exact(text)
@@ -197,6 +210,49 @@ def cmd_verify(args: argparse.Namespace) -> int:
     else:
         print("FAIL  the recovered program behaves differently")
     return 0 if result.identical and result.same_behaviour else 1
+
+
+def cmd_seal(args: argparse.Namespace) -> int:
+    sealed = seal(read_source(args.file))
+    if args.write:
+        write_text(args.file, sealed)
+        print(f"sealed {args.file}: {read_seal(parse(sealed)).describe()}")
+    else:
+        emit(sealed, args.output)
+    return 0
+
+
+def cmd_encode(args: argparse.Namespace) -> int:
+    try:
+        data = Path(args.file).read_bytes()
+    except OSError:
+        raise SargamError(f"cannot read file '{args.file}'") from None
+    sa = parse_sa(args.sa) if args.sa else DEFAULT_SA
+    tempo = parse_tempo(args.tempo) if args.tempo else DEFAULT_TEMPO
+    text = encode_bytes(data, get_raga(args.raag), sa, tempo)
+    emit(text, args.output)
+    program = parse(text)
+    seconds = len(render(program)[0]) / SAMPLE_RATE
+    print(
+        f"encoded {len(data)} bytes as {len(program.phrases)} phrases in "
+        f"{program.header.raga.title} (about {seconds / 60:.1f} minutes of music)",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def cmd_decode(args: argparse.Namespace) -> int:
+    if Path(args.file).suffix.lower() == ".wav":
+        text = transcribe_text(args.file)
+    else:
+        text = read_source(args.file)
+    data = decode_program(text)
+    try:
+        Path(args.output).write_bytes(data)
+    except OSError as err:
+        raise SargamError(f"cannot write '{args.output}': {err.strerror or err}") from None
+    print(f"decoded {len(data)} bytes into {args.output}; the tihai matches", file=sys.stderr)
+    return 0
 
 
 def cmd_air(args: argparse.Namespace) -> int:
@@ -389,6 +445,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--air", action="store_true", help="send the audio through a simulated room first"
     )
     _add_room_options(verify_cmd)
+
+    seal_cmd = command("seal", cmd_seal, "append a tihai: a checksum played three times")
+    seal_cmd.add_argument("-w", "--write", action="store_true", help="seal the file in place")
+    seal_cmd.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
+
+    encode = command("encode", cmd_encode, "turn any file into a sealed raga", "any file")
+    _add_compose_options(encode)
+    decode_cmd = command(
+        "decode", cmd_decode, "get the file back from an encoded raga", "a .wav or .sargam"
+    )
+    decode_cmd.add_argument("-o", "--output", required=True, metavar="FILE", help="file to write")
 
     air = command(
         "air", cmd_air, "play a recording aloud in a simulated room", "a .wav made by 'sargam play'"

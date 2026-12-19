@@ -434,6 +434,37 @@ Reverberation fills the short gaps between notes, so the transcriber also splits
 direct sound reaches the microphone before the echoes. To try a real room, play a WAV aloud and record it with
 any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
 
+### The tihai: a checksum you can hear
+
+A Hindustani performance often closes with a *tihai*, a phrase played three times. `sargam seal` closes a
+program with one: a phrase carrying a CRC-16 of every note before it, played three times. As code it is three
+harmless `push`es after the last instruction. `listen` and `check` read it back by majority vote (one copy can
+be damaged), and if the notes no longer match their seal, the program is reported and **not run**, because a
+damaged recording could be a different, valid program:
+
+```console
+$ sargam listen damaged.wav --run
+heard Raag Yaman, Sa = C#4, tempo 0.2 s, 29 phrases
+tihai: the seal says c424, the notes give 59e0: the program was changed or damaged after it was sealed
+```
+
+### Any file as a raga
+
+`sargam encode` turns any file into a sealed program that prints its bytes. The bytes are packed into large
+numbers, so each note carries a base-5 digit (2.3 bits), and one function unpacks them. Play it, record it in
+a room, and `decode` gives the file back, checked by its tihai:
+
+```console
+$ sargam encode note.txt --raag yaman -o note.sargam
+encoded 25 bytes as 29 phrases in Raag Yaman (about 0.8 minutes of music)
+$ sargam play note.sargam -o note.wav
+$ sargam air note.wav -o heard.wav                 # or play it aloud and record it
+$ sargam decode heard.wav -o back.txt
+decoded 25 bytes into back.txt; the tihai matches
+```
+
+It is slower than a 1960s modem: one to two seconds of melody per byte.
+
 ---
 
 ## Commands
@@ -447,6 +478,9 @@ any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
 | `sargam verify FILE [--input F] [--keep F.wav] [--air]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
 | `sargam air F.wav -o G.wav [--noise DB] [--reverb SEC]` | what a microphone in a room would record from F.wav |
+| `sargam seal FILE [-w] [-o F]` | append a tihai: a checksum played three times, checked by `listen` and `check` |
+| `sargam encode FILE --raag R [-o F]` | any file as a sealed raga that prints its bytes |
+| `sargam decode F.wav\|F.sargam -o FILE` | the file back, only if the tihai matches |
 | `sargam compose FILE --raag R [-o F] [--sasm]` | compile `.bandish` / assemble `.sasm` and compose it into a raga |
 | `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
 | `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
@@ -513,8 +547,10 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 ## Project layout
 
 ```text
-sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, explain, formatter, suggest, cli
-sargam/audio/  synth (play), transcribe (listen), roundtrip (verify), wavfile
+sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish, analysis, quine, tihai,
+               encode, explain, formatter, suggest, cli; ragas.py + ragas.toml (the ragas, as data)
+sargam/audio/  synth (play), transcribe (listen), spectral (pitch under a drone), channel (the room),
+               roundtrip (verify), wavfile
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
 tests/         pytest suite
 docs/          SPEC.md (language reference), PLAN.md, CONTEXT.md
