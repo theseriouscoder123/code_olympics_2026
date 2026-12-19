@@ -9,3 +9,7 @@ dist/
 *.wav
 !docs/demo.wav
 .claude/settings.local.json
+
+# Recording kit: generated files to play, and personal recordings
+recordings/to_play/
+recordings/mine/
