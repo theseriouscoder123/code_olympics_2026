@@ -434,6 +434,37 @@ Reverberation fills the short gaps between notes, so the transcriber also splits
 direct sound reaches the microphone before the echoes. To try a real room, play a WAV aloud and record it with
 any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
 
+### Taal: rhythm, and a tabla that `listen` can hear
+
+A raga is half the story; the other half is *taal*, the rhythmic cycle. A program may name one in its header
+(`taal teentaal`, `jhaptaal`, `rupak`, `keherwa`, `dadra`). Its meaning does not change, but its performance
+does: every note and rest falls on a matra (beat), the body starts on *sam* (beat 1) after the
+unaccompanied prelude, and a synthesised tabla plays the taal's theka beside the drone. Its dayan is tuned
+to Sa, as a real tabla's is.
+
+`listen` recovers the taal too, so the round trip stays byte-exact. It fits the matra grid to the note
+onsets, measures at every matra how sharply the bass band jumps (the bayan's boom), and correlates that
+with each taal's pattern of bayan strokes, which is unique to each taal. It works in stereo, in mono, and
+through the simulated room, and it never claims a taal that is not there.
+
+```console
+$ sargam taals
+teentaal  16 matras  X dha dhin dhin dha | 2 dha dhin dhin dha | 0 na tin tin na | 3 ta dhin dhin dha
+rupak      7 matras  0 tin tin na | 2 dhi na | 3 dhi na
+...
+$ sargam compose examples/hello.sasm --raag yaman --taal teentaal -o hello_teentaal.sargam
+$ sargam play hello_teentaal.sargam -o hello_teentaal.wav
+$ sargam listen hello_teentaal.wav | head -4
+heard Raag Yaman, Sa = C#4, tempo 0.2 s, 31 phrases
+raag yaman
+sa C#4
+tempo 0.2
+taal teentaal
+```
+
+A performance resolves on sam, so `check` warns when a program in a taal ends anywhere else, and
+`compose --taal` pads the program with no-op phrases so that its final Sa lands there.
+
 ### The tihai: a checksum you can hear
 
 A Hindustani performance often closes with a *tihai*, a phrase played three times. `sargam seal` closes a
@@ -481,13 +512,14 @@ It is slower than a 1960s modem: one to two seconds of melody per byte.
 | `sargam seal FILE [-w] [-o F]` | append a tihai: a checksum played three times, checked by `listen` and `check` |
 | `sargam encode FILE --raag R [-o F]` | any file as a sealed raga that prints its bytes |
 | `sargam decode F.wav\|F.sargam -o FILE` | the file back, only if the tihai matches |
-| `sargam compose FILE --raag R [-o F] [--sasm]` | compile `.bandish` / assemble `.sasm` and compose it into a raga |
+| `sargam compose FILE --raag R [--taal T] [-o F] [--sasm]` | compile `.bandish` / assemble `.sasm` and compose it into a raga |
 | `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
 | `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
 | `sargam disasm FILE` | read a program back as assembly |
 | `sargam quine --raag R [-o F]` | write a raga that prints its own source |
 | `sargam fmt FILE [-w]` | rewrite in canonical form |
 | `sargam ragas` | list the ragas |
+| `sargam taals` | list the taals and their thekas |
 
 Exit codes: 0 ok, 1 Sargam error (always a message with a location, never a traceback), 2 bad usage.
 

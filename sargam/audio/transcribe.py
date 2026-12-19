@@ -22,9 +22,11 @@ import numpy as np
 from sargam.errors import AudioError
 from sargam.formatter import render
 from sargam.lexer import MAX_TEMPO, MIN_TEMPO, Program, parse
-from sargam.pitch import MAX_SA_MIDI, MIN_SA_MIDI, hz_to_midi, midi_to_name
+from sargam.pitch import MAX_SA_MIDI, MIN_SA_MIDI, hz_to_midi, midi_to_hz, midi_to_name
 from sargam.ragas import MAX_OCTAVE, MIN_OCTAVE, RAGAS, Raga, note_token
+from sargam.taal import Taal, matra_positions
 
+from .rhythm import detect_taal
 from .spectral import QUIET_MIN, BackgroundPitch
 from .wavfile import read_wav
 
@@ -45,7 +47,9 @@ SOUNDING_RATIO = 0.3
 NOTE_PEAK_RATIO = 0.5
 # A new note starts where loudness rises this much within ONSET_SPAN (a note's attack takes 8 ms).
 ONSET_DB = 4.0
-ONSET_SPAN = 0.012
+ONSET_SPAN = 0.03  # an attack, blurred by the smoothing window and by echoes
+ONSET_DIP_DB = 3.5  # ... and the level just before it must be at least this far below the note's
+ONSET_WINDOW = 0.02  # longer than one period of the lowest note (65 Hz = 15 ms)
 BACKGROUND_WINDOW = 2.2  # longer than the longest note (tempo <= 2 s), so it always spans a gap
 # Gaps quieter than this (relative to the notes) count as silence: the melody is alone.
 ACCOMPANIED = 0.01
@@ -81,7 +85,32 @@ def transcribe_text(path: str | Path) -> str:
     sa, raga = calibrate(prelude)
     tempo = measure_tempo(phrases)
     notes = [[_to_note(segment, sa) for segment in phrase] for phrase in body]
-    return render(raga.name, midi_to_name(round(sa)), tempo, notes)
+    taal = _hear_taal(samples, rate, body, tempo)
+    return render(raga.name, midi_to_name(round(sa)), tempo, notes, taal.name if taal else None)
+
+
+def _hear_taal(
+    samples: np.ndarray, rate: int, body: list[list[Segment]], tempo: float
+) -> Taal | None:
+    """The taal the tabla plays (on the accompaniment channel, or in the mix), if any."""
+    if not body:
+        return None
+    stereo = samples.shape[1] > 1
+    accompaniment = samples[:, 1] if stereo else samples[:, 0]
+    # In a mono recording the melody shares the bass band with the bayan: listen only below the
+    # lowest note it plays (a slightly flat note still stays out).
+    lowest = min(segment.midi for phrase in body for segment in phrase)
+    ceiling = None if stereo else midi_to_hz(lowest - 1)
+    positions = matra_positions([len(phrase) for phrase in body], tempo)
+    # If there is a taal, every note sits on a matra: fit the grid to the onsets themselves, which
+    # absorbs the rounding of the tempo and any drift between the player's and recorder's clocks.
+    matras = np.array([k for phrase in positions for k in phrase], dtype=float)
+    onsets = np.array([segment.start for phrase in body for segment in phrase])
+    if len(onsets) >= 2 and np.ptp(matras) > 0:
+        matra, sam = np.polyfit(matras, onsets, 1)
+    else:
+        matra, sam = tempo, onsets[0]
+    return detect_taal(accompaniment, rate, float(sam), float(matra), int(matras[-1]) + 1, ceiling)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -107,7 +136,7 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
     phrases: list[list[Segment]] = []
     current: list[Segment] = []
     previous_end = None
-    for start, end in _split_at_onsets(_runs(sounding), loud, rate):
+    for start, end, firm in _split_at_onsets(_runs(sounding), signal, len(loud), rate):
         # Convert with the hop actually used (a whole number of samples), or times drift.
         start_s, end_s = start * hop / rate, end * hop / rate
         if end_s - start_s < MIN_NOTE:
@@ -119,11 +148,21 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
             phrases.append(current)
             current = []
         a, b = int(start_s * rate), int(end_s * rate)
-        current.append(Segment(start_s, end_s, measure(a, b, start_s)))
+        segment = Segment(start_s, end_s, measure(a, b, start_s))
+        if not firm and current and _same_note(current[-1], segment, previous_end):
+            # A swell without a dip and without a change of pitch: the same note, beating.
+            current[-1] = Segment(current[-1].start, end_s, current[-1].midi)
+        else:
+            current.append(segment)
         previous_end = end_s
     if current:
         phrases.append(current)
     return phrases
+
+
+def _same_note(previous: Segment, segment: Segment, previous_end: float | None) -> bool:
+    joined = previous_end is not None and abs(segment.start - previous_end) < 1e-9
+    return joined and abs(segment.midi - previous.midi) < 0.5
 
 
 def _pitch_method(
@@ -142,34 +181,48 @@ def _pitch_method(
 
 
 def _split_at_onsets(
-    runs: list[tuple[int, int]], loud: np.ndarray, rate: int
-) -> list[tuple[int, int]]:
-    """Split sounding stretches where a new note starts inside them.
+    runs: list[tuple[int, int]], signal: np.ndarray, frames: int, rate: int
+) -> list[tuple[int, int, bool]]:
+    """Split sounding stretches where a new note starts inside them: (start, end, firm).
 
     In a room, reverberation fills the short gap between two notes, so they sound as one stretch.
     A note's attack still stands out as a sudden rise in loudness (the direct sound reaches the
     microphone before the echoes), so split there. A clean recording has no such rise inside a
     stretch, and is left as it was.
+
+    A rise out of a dip is a *firm* onset: a new note, even the same note again. A note beating
+    against the drone also swells without a dip, so a rise without one is only a candidate, kept
+    by the caller if the pitch changes across it.
     """
     hop = _hop_samples(rate)
     lag = max(1, int(ONSET_SPAN * rate / hop))
     shortest = int(MIN_NOTE * rate / hop)
-    level_db = 20 * np.log10(loud + 1e-9)
+    # Loudness over a full period of the lowest note, so a low note's own ripple is not an attack;
+    # shifted so its frames are centred where the segmentation's frames are.
+    smooth = _loudness(signal, rate, ONSET_WINDOW)
+    shift = int(round((ONSET_WINDOW - LOUDNESS_WINDOW) / 2 * rate / hop))
+    smooth = np.concatenate([np.full(shift, smooth[0] if len(smooth) else 0.0), smooth])
+    smooth = np.pad(smooth[:frames], (0, max(0, frames - len(smooth))), mode="edge")
+    level_db = 20 * np.log10(smooth + 1e-9)
     rise = np.zeros_like(level_db)
     rise[lag:] = level_db[lag:] - level_db[:-lag]
     # Frames where the rise peaks above the threshold (the steepest moment of an attack).
     peaks = np.zeros_like(rise, dtype=bool)
     peaks[1:-1] = (rise[1:-1] >= ONSET_DB) & (rise[1:-1] >= rise[:-2]) & (rise[1:-1] > rise[2:])
     candidates = np.flatnonzero(peaks)
-    split: list[tuple[int, int]] = []
+    split: list[tuple[int, int, bool]] = []
     for start, end in runs:
-        onsets = [start]
+        onsets, firm = [start], [True]
+        typical = np.median(level_db[start:end])
         lo, hi = np.searchsorted(candidates, [start + shortest, end - shortest])
         for frame in candidates[lo:hi]:
+            # An attack rises out of a dip (a gap, or an echo dying away). A note beating against
+            # the drone swells and fades too, but never sinks far below its usual level.
             if frame - onsets[-1] >= shortest:
                 onsets.append(int(frame) - lag // 2)  # the rise is centred half a lag back
+                firm.append(level_db[frame - lag : frame].min() <= typical - ONSET_DIP_DB)
         bounds = onsets + [end]
-        split += list(zip(bounds[:-1], bounds[1:]))
+        split += list(zip(bounds[:-1], bounds[1:], firm))
     return split
 
 
@@ -177,9 +230,9 @@ def _hop_samples(rate: int) -> int:
     return max(1, int(HOP * rate))
 
 
-def _loudness(signal: np.ndarray, rate: int) -> np.ndarray:
+def _loudness(signal: np.ndarray, rate: int, seconds: float = LOUDNESS_WINDOW) -> np.ndarray:
     hop = _hop_samples(rate)
-    window = max(hop, int(LOUDNESS_WINDOW * rate))
+    window = max(hop, int(seconds * rate))
     power = np.concatenate([[0.0], np.cumsum(signal**2)])
     starts = np.arange(0, max(0, len(signal) - window + 1), hop)
     return np.sqrt((power[starts + window] - power[starts]) / window)

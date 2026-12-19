@@ -10,6 +10,8 @@ The recording is laid out so that it can be read back exactly (see transcribe.py
   needs no flags.
 * **Articulation gaps.** Each note ends with a short silence, so repeated notes (`S S P`) stay
   separate. A phrase boundary is a much longer rest, so the two can never be confused.
+* **Taal.** A program with a taal is played on its grid (each note and rest a whole number of
+  matras, the body starting on sam), and a tabla plays the theka beside the drone (see tabla.py).
 
 Rendering is pure numpy and fully deterministic: the same program always gives the same samples.
 """
@@ -20,6 +22,9 @@ import numpy as np
 
 from sargam.lexer import Program
 from sargam.pitch import midi_to_hz, parse_note_name
+from sargam.taal import matra_positions, rest_matras
+
+from .tabla import theka
 
 SAMPLE_RATE = 44_100
 
@@ -57,19 +62,35 @@ def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray
         for pc, octave in prelude_positions(program)
     ]
     pieces.append(_silence(PRELUDE_REST, sample_rate))
+    body_start = sum(len(piece) for piece in pieces)
+    # With a taal the rest is whole matras, so every note keeps falling on a beat.
+    rest = (
+        rest_matras(header.tempo) * note_len if header.taal else _samples(PHRASE_REST, sample_rate)
+    )
     for phrase in program.phrases:
         pieces += [_note(sa_midi, n.pc, n.octave, note_len, sample_rate) for n in phrase.notes]
-        pieces.append(_silence(PHRASE_REST, sample_rate))
+        pieces.append(np.zeros(rest))
     pieces.append(_silence(TAIL, sample_rate))
 
     melody = np.concatenate(pieces) * MELODY_PEAK
-    drone = tanpura(midi_to_hz(sa_midi), len(melody), sample_rate)
-    stereo = np.stack([melody, drone], axis=1)
+    sa_hz = midi_to_hz(sa_midi)
+    accompaniment = tanpura(sa_hz, len(melody), sample_rate)
+    if header.taal:
+        lengths = [len(phrase.notes) for phrase in program.phrases]
+        last = max((p[-1] for p in matra_positions(lengths, header.tempo) if p), default=0)
+        accompaniment += theka(
+            header.taal, sa_hz, body_start, note_len, last + 1, len(melody), sample_rate
+        )
+    stereo = np.stack([melody, accompaniment], axis=1)
     return np.round(np.clip(stereo, -1.0, 1.0) * 32767).astype(np.int16), sample_rate
 
 
+def _samples(seconds: float, sample_rate: int) -> int:
+    return int(round(seconds * sample_rate))
+
+
 def _silence(seconds: float, sample_rate: int) -> np.ndarray:
-    return np.zeros(int(round(seconds * sample_rate)))
+    return np.zeros(_samples(seconds, sample_rate))
 
 
 def _note(sa_midi: int, pc: int, octave: int, length: int, sample_rate: int) -> np.ndarray:
@@ -104,7 +125,7 @@ def _ramp(size: int) -> np.ndarray:
 
 def tanpura(sa_hz: float, length: int, sample_rate: int) -> np.ndarray:
     """A tanpura-like drone: Pa, Sa, Sa, low Sa plucked in a slow cycle, each ringing on."""
-    pluck_every = 0.9
+    pluck_every = 1.13  # never a simple ratio of a matra, so the drone cannot mimic a theka
     strings = (sa_hz * 2 ** (7 / 12) / 2, sa_hz, sa_hz, sa_hz / 2)  # Pa, Sa, Sa, low Sa
     out = np.zeros(length)
     step = int(pluck_every * sample_rate)

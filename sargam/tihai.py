@@ -70,7 +70,8 @@ def seal(text: str) -> str:
     block = _push_phrases(value, program)
     header = program.header
     phrases = [[(note.pc, note.octave) for note in phrase.notes] for phrase in program.phrases]
-    return render(header.raga.name, header.sa, header.tempo, phrases + block * 3)
+    taal = header.taal.name if header.taal else None
+    return render(header.raga.name, header.sa, header.tempo, phrases + block * 3, taal)
 
 
 def _push_phrases(value: int, program: Program) -> list[list[NoteSpec]]:
@@ -125,4 +126,5 @@ def unsealed(text: str) -> str:
     found = read_seal(program)
     if found is None:
         return canonical(program)
-    return "\n".join(canonical(program).split("\n")[: 4 + found.body_lines]) + "\n"
+    lines = canonical(program).split("\n")
+    return "\n".join(lines[: lines.index("---") + 1 + found.body_lines]) + "\n"

@@ -16,14 +16,15 @@ from sargam.errors import LexError, SargamError, report
 from sargam.pitch import DEFAULT_SA, MAX_SA_MIDI, MIN_SA_MIDI, midi_to_name, parse_note_name
 from sargam.ragas import SWARA_NAMES, TOKEN_TO_PC, Raga, get_raga, note_token
 from sargam.suggest import did_you_mean
+from sargam.taal import Taal, get_taal
 
 DEFAULT_TEMPO = 0.2
 MIN_TEMPO = 0.1  # shorter notes are too brief to measure their pitch reliably
 MAX_TEMPO = 2.0
 BODY_SEPARATOR = "---"
-HEADER_KEYS = ("raag", "sa", "tempo")
+HEADER_KEYS = ("raag", "sa", "tempo", "taal")
 # Words people naturally write instead of the header keys.
-HEADER_ALIASES = {"raga": "raag", "rag": "raag", "tonic": "sa", "speed": "tempo"}
+HEADER_ALIASES = {"raga": "raag", "rag": "raag", "tonic": "sa", "speed": "tempo", "tala": "taal"}
 # Spoken note names people may type instead of the one-letter tokens.
 SPOKEN_NAMES = {
     "sa": "S",
@@ -80,6 +81,7 @@ class Header:
     raga: Raga
     sa: str = DEFAULT_SA  # canonical spelling, e.g. "C#4"
     tempo: float = DEFAULT_TEMPO  # seconds per note when rendered
+    taal: Taal | None = None  # the rhythmic cycle it is performed in, if any
 
 
 @dataclass(frozen=True)
@@ -129,7 +131,7 @@ def _parse_header(lines: list[str]) -> Header:
         parts = line.split(None, 1)
         key = parts[0].lower()
         if key not in HEADER_KEYS:
-            guess = did_you_mean(key, HEADER_KEYS + ("raga", "rag", "tonic", "speed"))
+            guess = did_you_mean(key, HEADER_KEYS + tuple(HEADER_ALIASES))
             guess = HEADER_ALIASES.get(guess, guess)
             raise LexError(
                 f"unknown header key '{parts[0]}'",
@@ -137,7 +139,7 @@ def _parse_header(lines: list[str]) -> Header:
                 col=key_col,
                 length=len(parts[0]),
                 hint=(f"did you mean '{guess}'? " if guess else "")
-                + "header keys are 'raag', 'sa' and 'tempo'",
+                + "header keys are 'raag', 'sa', 'tempo' and 'taal'",
             )
         if key in values:
             raise LexError(f"'{key}' is given twice", line=number, col=key_col, length=len(key))
@@ -157,6 +159,7 @@ def _parse_header(lines: list[str]) -> Header:
         raga=_header_raga(*values["raag"]),
         sa=_header_sa(*values["sa"]) if "sa" in values else DEFAULT_SA,
         tempo=_header_tempo(*values["tempo"]) if "tempo" in values else DEFAULT_TEMPO,
+        taal=_located(get_taal, *values["taal"]) if "taal" in values else None,
     )
 
 

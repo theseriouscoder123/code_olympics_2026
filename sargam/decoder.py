@@ -109,14 +109,20 @@ def diagnose(text: str, limit: int = 50) -> list[SargamError]:
     """
     from sargam.analysis import analyze  # analysis builds on this module
 
+    from sargam.taal import sam_warning
+
     errors: list[SargamError] = []
     try:
-        instructions = decode(parse(text, errors), errors)
+        program = parse(text, errors)
+        instructions = decode(program, errors)
     except SargamError as err:  # header problems stop everything
         errors.append(err)
     else:
         if not errors:
             errors.extend(analyze(instructions))
+            landing = sam_warning(program)
+            if landing is not None:
+                errors.append(landing)
     errors.sort(key=lambda err: (err.line or 0, err.col or 0))
     return errors[:limit]
 

@@ -34,6 +34,7 @@ from sargam.lexer import DEFAULT_TEMPO
 from sargam.pitch import DEFAULT_SA
 from sargam.ragas import DIGIT_BASE, MAX_OCTAVE, MIN_OCTAVE, Raga
 from sargam.suggest import did_you_mean
+from sargam.taal import Taal, padding, rest_matras
 
 PRIMITIVES = {op.value: op for op in Op if op not in OPERAND_OPS}
 MACROS = {"push", "print", "neg", "not", "eq", "set", "get", "if", "else", "endif", "fn", "call"}
@@ -367,18 +368,30 @@ def _unescape(token: Token) -> str:
 # ---------------------------------------------------------------------------------------------
 
 
-def compose(instructions: list[AsmInstruction], raga: Raga) -> list[list[NoteSpec]]:
+def compose(
+    instructions: list[AsmInstruction],
+    raga: Raga,
+    taal: Taal | None = None,
+    tempo: float = DEFAULT_TEMPO,
+) -> list[list[NoteSpec]]:
     """Choose notes for every instruction so the melody is valid in `raga` and moves smoothly.
 
     The melody starts from Sa and ends on Sa: a raga performance resolves to the tonic, so the
     composer adds a final one-note phrase on the Sa nearest the last note. A one-note phrase is a
     `nop`, so the cadence changes the music, not the program.
+
+    In a taal, the final Sa should also fall on sam, so no-op phrases are added before it.
     """
     composer = _Composer(raga)
     phrases = []
     for instruction in instructions:
         for singable in composer.singable(instruction):
             phrases.append(composer.phrase(singable))
+    if taal is not None:
+        position = sum(len(phrase) for phrase in phrases) + len(phrases) * rest_matras(tempo)
+        for length in padding(position, taal, tempo) or []:
+            filler = AsmInstruction(Op.PUSH, 0) if length == 2 else AsmInstruction(Op.NOP)
+            phrases.append(composer.phrase(filler))
     phrases.append(composer.cadence())
     return phrases
 
@@ -539,7 +552,12 @@ def _base5_digits(value: int) -> list[int]:
 
 
 def compose_source(
-    text: str, raga: Raga, sa: str = DEFAULT_SA, tempo: float = DEFAULT_TEMPO
+    text: str,
+    raga: Raga,
+    sa: str = DEFAULT_SA,
+    tempo: float = DEFAULT_TEMPO,
+    taal: Taal | None = None,
 ) -> str:
     """Assemble .sasm text and compose it into canonical Sargam source."""
-    return render(raga.name, sa, tempo, compose(assemble(text), raga))
+    phrases = compose(assemble(text), raga, taal, tempo)
+    return render(raga.name, sa, tempo, phrases, taal.name if taal else None)

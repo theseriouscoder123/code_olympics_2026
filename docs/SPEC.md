@@ -221,6 +221,7 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
 
 ### 7.2 Transcription (`sargam listen`)
 
+0. (With a `taal`, see decision 27 for timing and recognition.)
 1. Read WAV: mono or stereo, 8/16/24/32-bit PCM, 8–192 kHz (tested at 16, 22.05, 44.1 and 48 kHz). All frame
    sizes are in seconds, so no resampling is needed.
 2. Take the left channel (or the only channel).
@@ -526,3 +527,20 @@ Recorded here as they are made; they override anything above that disagrees.
     byte in pentatonic and heptatonic ragas. Unsingable constants are now split by a digit-wise search
     for `a + b = value` with carries (linear in the number of digits), replacing a search over every split,
     which never finished for the large numbers seals and encoding use.
+27. **Taal** (`sargam/taal.py`, `audio/tabla.py`, `audio/rhythm.py`): optional header `taal NAME`
+    (teentaal 16, jhaptaal 10, rupak 7, keherwa 8, dadra 6). With a taal, every note is one matra (the
+    tempo) and every phrase rest `max(1, ceil(0.15 s / tempo))` matras; the body starts on sam. A tabla
+    plays the theka on the right channel: dayan modes tuned to Sa (raised by octaves to at least 260 Hz,
+    keeping it out of the bass band), bayan at 95 Hz rising 15% with two overtones (so small speakers
+    still carry it). Recognition: least-squares fit of the matra grid to the body's note onsets (absorbs
+    tempo rounding and clock drift), then at each matra the log ratio of 60–240 Hz energy in the 50 ms
+    after vs before; Welch's t between the taal's bayan matras and the rest must exceed 4.5. In mono, the
+    band stops a semitone below the lowest melody note; if that leaves under 115 Hz, no taal is claimed.
+    Drone plucks were moved from every 0.9 s to every 1.13 s: 0.9 s is 4.5 matras at tempo 0.2, which
+    put a periodic pattern on the grid. Lint: a warning if the last note is not on sam;
+    `compose --taal` pads with nops (1 note) and `push 0` (2 notes) to land there.
+28. **Onsets, hardened** (while testing taal in mono and rooms): onset loudness uses a 20 ms window (a
+    full period of the lowest note) and a 30 ms rise. An onset is *firm* if the 30 ms before it dip 3.5 dB
+    below the note's median level; otherwise (a low note beating against a drone partial swells the
+    same way) it splits the note only if the pitch changes across it. Mono stress 52/52, rooms with
+    RT60 up to 0.8 s 9/9, taal stress (5 taals × stereo/mono/room, tonics C3–B4, tempos 0.1–1.0) 66/66.

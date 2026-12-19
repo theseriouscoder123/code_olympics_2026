@@ -34,6 +34,7 @@ from sargam.pitch import DEFAULT_SA
 from sargam.encode import decode_program, encode_bytes
 from sargam.quine import make_quine
 from sargam.ragas import RAGAS, get_raga, register_file
+from sargam.taal import TAALS, get_taal
 from sargam.tihai import read_seal, seal
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
@@ -320,7 +321,8 @@ def cmd_bf(args: argparse.Namespace) -> int:
 def _compose(sasm: str, args: argparse.Namespace) -> str:
     sa = parse_sa(args.sa) if args.sa else DEFAULT_SA
     tempo = parse_tempo(args.tempo) if args.tempo else DEFAULT_TEMPO
-    return compose_source(sasm, get_raga(args.raag), sa=sa, tempo=tempo)
+    taal = get_taal(args.taal) if getattr(args, "taal", None) else None
+    return compose_source(sasm, get_raga(args.raag), sa=sa, tempo=tempo, taal=taal)
 
 
 def cmd_quine(args: argparse.Namespace) -> int:
@@ -349,6 +351,13 @@ def cmd_ragas(args: argparse.Namespace) -> int:
     width = max(len(raga.tokens()) for raga in RAGAS.values())
     for raga in RAGAS.values():
         print(f"{raga.name:<{name_width}}  {raga.tokens():<{width}}  {raga.mood}")
+    return 0
+
+
+def cmd_taals(args: argparse.Namespace) -> int:
+    width = max(len(name) for name in TAALS)
+    for taal in TAALS.values():
+        print(f"{taal.name:<{width}}  {taal.beats:>2} matras  {taal.notation()}")
     return 0
 
 
@@ -471,6 +480,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_compose_options(compose)
     compose.add_argument(
+        "--taal", metavar="TAAL", help="set it in a taal, ending on sam (see 'sargam taals')"
+    )
+    compose.add_argument(
         "--sasm", action="store_true", help="for .bandish: print the compiled .sasm"
     )
     _add_compose_options(command("convert", cmd_convert, "re-compose a program into another raga"))
@@ -487,6 +499,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("ragas", help="list the ragas and their notes").set_defaults(
         handler=cmd_ragas
+    )
+    commands.add_parser("taals", help="list the taals and their thekas").set_defaults(
+        handler=cmd_taals
     )
     return parser
 
