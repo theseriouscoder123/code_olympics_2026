@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from helpers import example_files
 
 from sargam.assembler import compose_source
 from sargam.audio.roundtrip import RoundTrip, verify
@@ -14,7 +15,7 @@ from sargam.ragas import RAGAS, get_raga
 from sargam.vm import run
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
-EXAMPLES = sorted(EXAMPLES_DIR.glob("*.sargam"))
+EXAMPLES = example_files(slow_above=1000)  # recomposing in every raga takes a while
 
 
 def expected_output(path: Path) -> tuple[str, str]:

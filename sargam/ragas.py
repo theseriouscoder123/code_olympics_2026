@@ -1,13 +1,19 @@
 """Swaras (notes) and ragas as plain data.
 
-A raga here is a note set plus direction rules; adding a raga means adding an entry to RAGAS, not
-code. Positions count scale degrees *within the raga*, so steps (and therefore instructions) are the
-same in every key and mean "move N notes along this raga", exactly as a musician thinks of a phrase.
+A raga here is a note set plus movement rules (which notes go up, which come down, which direct
+moves are forbidden). The ragas themselves live in `ragas.toml`, and users can add their own files
+with `sargam --ragas FILE`, so adding a raga never means changing code. Positions count scale
+degrees *within the raga*, so steps (and therefore instructions) are the same in every key and mean
+"move N notes along this raga", exactly as a musician thinks of a phrase.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
 
 from sargam.errors import SargamError
 from sargam.suggest import did_you_mean
@@ -59,10 +65,20 @@ class Raga:
     aaroh: tuple[int, ...]
     avroh: tuple[int, ...]
     mood: str
+    display: str = ""
+    # Forbidden direct moves as (from pc, to pc, +1 up / -1 down): the zig-zag (vakra) rules.
+    vakra: frozenset[tuple[int, int, int]] = field(default_factory=frozenset)
+    # The opening phrase of every recording, as (pc, octave), from Sa to upper Sa.
+    chalan: tuple[tuple[int, int], ...] = ()
 
     @property
     def title(self) -> str:
-        return f"Raag {self.name.capitalize()}"
+        return f"Raag {self.display or self.name.capitalize()}"
+
+    @property
+    def prelude(self) -> tuple[tuple[int, int], ...]:
+        """The calibration phrase: the chalan if given, else the aaroh up to upper Sa."""
+        return self.chalan or tuple((pc, 0) for pc in self.aaroh) + ((0, 1),)
 
     @property
     def scale(self) -> tuple[int, ...]:
@@ -71,6 +87,11 @@ class Raga:
     @property
     def symmetric(self) -> bool:
         return self.aaroh == self.avroh
+
+    def allows_move(self, start: int, end: int, step: int) -> bool:
+        """Is moving from pitch class `start` to `end` by `step` degrees allowed in this raga?"""
+        direction = (step > 0) - (step < 0)
+        return self.allows(end, step) and (start, end, direction) not in self.vakra
 
     def allows(self, pc: int, direction: int) -> bool:
         """Can a move in `direction` (+1 up, -1 down, 0 repeat) land on `pc`?"""
@@ -125,43 +146,146 @@ class Raga:
         return f"{up} S' / S' {down}"
 
 
-def _raga(name: str, notes: str, mood: str, down: str | None = None) -> Raga:
-    aaroh = tuple(TOKEN_TO_PC[token] for token in notes.split())
-    avroh = tuple(TOKEN_TO_PC[token] for token in down.split()) if down else aaroh
-    return Raga(name=name, aaroh=aaroh, avroh=avroh, mood=mood)
+_Fail = Callable[[str], SargamError]  # builds an error naming the file and the raga
 
 
-RAGAS: dict[str, Raga] = {
-    raga.name: raga
-    for raga in (
-        _raga("bhupali", "S R G P D", "pentatonic, bright and serene; evening"),
-        _raga("malkauns", "S g m d n", "pentatonic, deep and meditative; late night"),
-        _raga("yaman", "S R G M P D N", "all seven notes with tivra Ma; romantic, evening"),
-        _raga("bhairav", "S r G m P d N", "komal Re and komal Dha; solemn, dawn"),
-        _raga(
-            "khamaj",
-            "S G m P D N",
-            "asymmetric: no Re going up, komal Ni coming down; playful, night",
-            down="S R G m P D n",
-        ),
+def load_ragas(text: str, source: str) -> dict[str, Raga]:
+    """Parse and check raga definitions (TOML, see ragas.toml); errors name the file and raga."""
+    try:
+        tables = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as err:
+        raise SargamError(f"{source}: not a valid raga file ({err})") from None
+    ragas = {}
+    for name, table in tables.items():
+        raga = _raga_from_table(name.lower(), table, source)
+        ragas[raga.name] = raga
+    return ragas
+
+
+def _raga_from_table(name: str, table: object, source: str) -> Raga:
+    def fail(problem: str) -> SargamError:
+        return SargamError(f"{source}: raga '{name}': {problem}")
+
+    if not isinstance(table, dict):
+        raise fail('must be a table like [name] with aaroh = "S R G P D"')
+    unknown = set(table) - {"aaroh", "avroh", "vakra", "chalan", "title", "mood"}
+    if unknown:
+        raise fail(f"unknown field '{sorted(unknown)[0]}'")
+    if "aaroh" not in table:
+        raise fail("needs an aaroh")
+    aaroh = _note_list(table["aaroh"], fail, "aaroh")
+    avroh = _note_list(table.get("avroh", table["aaroh"]), fail, "avroh")
+    vakra = frozenset(_vakra_move(move, fail) for move in table.get("vakra", []))
+    chalan = _chalan(table["chalan"], fail) if "chalan" in table else ()
+    raga = Raga(
+        name=name,
+        aaroh=aaroh,
+        avroh=avroh,
+        mood=str(table.get("mood", "")),
+        display=str(table.get("title", "")),
+        vakra=vakra,
+        chalan=chalan,
     )
-}
+    if raga.size < DIGIT_BASE:
+        raise fail(f"needs at least {DIGIT_BASE} notes, so numbers can be spelled")
+    for start, end, _ in vakra:
+        if not (raga.contains(start) and raga.contains(end)):
+            raise fail("a vakra move uses a note the raga does not have")
+    if chalan:
+        _check_chalan(raga, fail)
+    return raga
 
 
-def _validate_registry() -> None:
-    # Guard the assumptions the rest of the language relies on, so a bad edit fails at import.
-    for raga in RAGAS.values():
-        for notes in (raga.aaroh, raga.avroh):
-            assert notes[0] == 0, f"{raga.name}: aaroh and avroh must start on Sa"
-            assert list(notes) == sorted(set(notes)), f"{raga.name}: list notes low to high"
-        assert raga.size >= DIGIT_BASE, f"{raga.name}: needs >= {DIGIT_BASE} notes to spell digits"
-    aarohs = [raga.aaroh for raga in RAGAS.values()]
-    assert len(set(aarohs)) == len(
-        aarohs
-    ), "recordings identify a raga by its aaroh: keep them unique"
+def _tokens(value: object, fail: _Fail, what: str) -> list[str]:
+    if not isinstance(value, str) or not value.split():
+        raise fail(f'{what} must be notes like "S R G P D"')
+    notes = []
+    for token in value.split():
+        if token.strip(".'") not in TOKEN_TO_PC:
+            raise fail(f"'{token}' in {what} is not a note")
+        notes.append(token)
+    return notes
 
 
-_validate_registry()
+def _note_list(value: object, fail: _Fail, what: str) -> tuple[int, ...]:
+    notes = tuple(TOKEN_TO_PC[token] for token in _tokens(value, fail, what))
+    if notes[0] != 0 or list(notes) != sorted(set(notes)):
+        raise fail(f"{what} must start with S and list each note once, low to high")
+    return notes
+
+
+def _vakra_move(move: object, fail: _Fail) -> tuple[int, int, int]:
+    if not isinstance(move, str) or len(move.split(">")) + len(move.split("<")) != 3:
+        raise fail(f'vakra move {move!r} must look like "G>m" (up) or "N<D" (down)')
+    up = ">" in move
+    start, end = move.split(">" if up else "<")
+    if start not in TOKEN_TO_PC or end not in TOKEN_TO_PC:
+        raise fail(f'vakra move {move!r} must join two notes, like "G>m"')
+    return TOKEN_TO_PC[start], TOKEN_TO_PC[end], 1 if up else -1
+
+
+def _chalan(value: object, fail: _Fail) -> tuple[tuple[int, int], ...]:
+    notes = []
+    for token in _tokens(value, fail, "chalan"):
+        octave = -1 if token.startswith(".") else 1 if token.endswith("'") else 0
+        notes.append((TOKEN_TO_PC[token.strip(".'")], octave))
+    if notes[0] != (0, 0) or notes[-1] != (0, 1):
+        raise fail("chalan must start on S and end on upper S'")
+    return tuple(notes)
+
+
+def _check_chalan(raga: Raga, fail: _Fail) -> None:
+    # The chalan is a phrase of the raga, so it must obey the raga's own rules.
+    for (a, oa), (b, ob) in zip(raga.chalan, raga.chalan[1:]):
+        if not (raga.contains(a) and raga.contains(b)):
+            raise fail("the chalan uses a note the raga does not have")
+        step = raga.position(b, ob) - raga.position(a, oa)
+        if not raga.allows_move(a, b, step):
+            raise fail(f"the chalan breaks its own rule at {note_token(a, oa)} {note_token(b, ob)}")
+
+
+def _validate_registry(ragas: dict[str, Raga]) -> None:
+    # Recordings identify a raga by its opening phrase, so no two may share one.
+    seen: dict[tuple[tuple[int, int], ...], str] = {}
+    for raga in ragas.values():
+        other = seen.setdefault(raga.prelude, raga.name)
+        if other != raga.name:
+            raise SargamError(
+                f"ragas '{other}' and '{raga.name}' have the same opening phrase",
+                hint="give one of them a different chalan, so recordings can tell them apart",
+            )
+
+
+def _builtin_ragas() -> dict[str, Raga]:
+    text = resources.files("sargam").joinpath("ragas.toml").read_text(encoding="utf-8")
+    ragas = load_ragas(text, "ragas.toml")
+    _validate_registry(ragas)
+    return ragas
+
+
+RAGAS: dict[str, Raga] = _builtin_ragas()
+
+
+def register_file(path: str) -> list[str]:
+    """Add the ragas defined in a user's file (`sargam --ragas FILE`); returns their names.
+
+    This extends the registry for the rest of the process, like a command-line configuration
+    option; it is called once at start-up, before any program is read.
+    """
+    file = Path(path)
+    try:
+        text = file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise SargamError(f"cannot read raga file '{path}'") from None
+    added = load_ragas(text, file.name)
+    clash = sorted(set(added) & set(RAGAS))
+    if clash:
+        raise SargamError(
+            f"{file.name}: raga '{clash[0]}' already exists", hint="pick another name"
+        )
+    _validate_registry({**RAGAS, **added})
+    RAGAS.update(added)
+    return list(added)
 
 
 def get_raga(name: str) -> Raga:

@@ -1,0 +1,42 @@
+# The built-in ragas. A raga is data: add a table here, or put it in your own file and load it with
+# `sargam --ragas FILE ...`. No code changes. Notes are Sargam tokens: S r R g G m M P d D n N.
+#
+#   aaroh   notes allowed when moving up, low to high, starting with S
+#   avroh   notes allowed when moving down (default: the same as aaroh)
+#   vakra   direct moves the raga forbids, written "G>m" (up from G straight to m) or "N<D" (down);
+#           the melody must turn back first, which is what makes a raga zig-zag (vakra)
+#   chalan  the opening phrase every recording starts with, from S to upper S' (default: the aaroh);
+#           `sargam listen` identifies the raga from it, so each raga's chalan must be unique
+#   title   display name (default: the table name, capitalised)
+#   mood    one line for `sargam ragas`
+
+[bhupali]
+aaroh = "S R G P D"
+mood = "pentatonic, bright and serene; evening"
+
+[malkauns]
+aaroh = "S g m d n"
+mood = "pentatonic, deep and meditative; late night"
+
+[yaman]
+aaroh = "S R G M P D N"
+mood = "all seven notes with tivra Ma; romantic, evening"
+
+[bhairav]
+aaroh = "S r G m P d N"
+mood = "komal Re and komal Dha; solemn, dawn"
+
+[khamaj]
+aaroh = "S G m P D N"
+avroh = "S R G m P D n"
+mood = "asymmetric: no Re going up, komal Ni coming down; playful, night"
+
+# Gaud Sarang is vakra: its ascent zig-zags (S G R m G P M D P S'). Modelled here, simplified, as
+# two forbidden straight climbs, G to m and P to D: the melody must dip back before going on.
+[gaud-sarang]
+title = "Gaud Sarang"
+aaroh = "S R G m M P D"
+avroh = "S R G m M P D N"
+vakra = ["G>m", "P>D"]
+chalan = "S G R m G P M D P S'"
+mood = "vakra (zig-zag): G and P may not climb straight on; both Ma; afternoon"

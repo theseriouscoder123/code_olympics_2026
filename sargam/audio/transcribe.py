@@ -204,7 +204,11 @@ def yin(frame: np.ndarray, rate: int, window: int, max_lag: int) -> float | None
 
 
 def calibrate(prelude: list[Segment]) -> tuple[float, Raga]:
-    """From the opening scale: Sa's pitch (fractional MIDI, absorbs small detuning) and the raga."""
+    """From the opening phrase: Sa's pitch (fractional MIDI, absorbs small detuning) and the raga.
+
+    Each raga has a unique opening phrase (its aaroh, or its chalan for a zig-zag raga such as Gaud
+    Sarang), so matching the notes heard against every raga's phrase identifies it.
+    """
     if len(prelude) < 6:
         raise _prelude_error(f"the opening phrase has {len(prelude)} notes")
     first, last = prelude[0].midi, prelude[-1].midi
@@ -221,17 +225,17 @@ def calibrate(prelude: list[Segment]) -> tuple[float, Raga]:
             raise _prelude_error(f"the note at {segment.start:.2f}s is between two notes")
         scale.append(round(semitones))
     for raga in RAGAS.values():
-        if tuple(scale) == raga.aaroh:
+        if tuple(scale) == tuple(pc + 12 * octave for pc, octave in raga.prelude[:-1]):
             return sa, raga
     spelled = " ".join(note_token(pc % 12, 0) for pc in scale)
-    raise _prelude_error(f"its scale ({spelled}) is not a known raga")
+    raise _prelude_error(f"its notes ({spelled}) are not the opening phrase of a known raga")
 
 
 def _prelude_error(problem: str) -> AudioError:
     return AudioError(
         f"cannot identify the raga: {problem}",
-        hint="recordings must start with the raga's aaroh from Sa to upper Sa, as 'sargam play' "
-        "renders them",
+        hint="recordings must start with the raga's opening phrase from Sa to upper Sa, as "
+        "'sargam play' renders them (see 'sargam ragas')",
     )
 
 

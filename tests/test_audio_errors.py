@@ -69,7 +69,9 @@ def test_unknown_raga_scale(tmp_path):
              [(0, 0), (2, 0), (4, 0), (6, 0), (8, 0), (10, 0), (0, 1)]]  # fmt: skip
     melody = np.concatenate([np.zeros(rate // 4), *notes, np.zeros(rate // 2)]) * 0.6
     samples = (np.stack([melody, melody], axis=1) * 32767).astype(np.int16)
-    with pytest.raises(AudioError, match=r"its scale \(S R G M d n\) is not a known raga"):
+    with pytest.raises(
+        AudioError, match=r"its notes \(S R G M d n\) are not the opening phrase of a known raga"
+    ):
         transcribe_text(wav_from(tmp_path, samples))
 
 

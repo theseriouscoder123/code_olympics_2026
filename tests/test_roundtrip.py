@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from helpers import example_files
 
 from sargam.audio.synth import render
 from sargam.audio.transcribe import transcribe_text
@@ -17,17 +18,7 @@ from sargam.vm import run
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
 
-def _phrases(path: Path) -> int:
-    return path.read_text(encoding="utf-8").split("---\n", 1)[1].count("\n")
-
-
-# Examples longer than this many phrases (a few minutes of music) run with the slow tests and with
-# `make roundtrip`, keeping `make test` quick.
-LONG_EXAMPLE = 250
-EXAMPLES = [
-    pytest.param(path, marks=pytest.mark.slow) if _phrases(path) > LONG_EXAMPLE else path
-    for path in sorted(EXAMPLES_DIR.glob("*.sargam"))
-]
+EXAMPLES = example_files(slow_above=250)  # a few minutes of music
 
 
 def round_trip(text: str, tmp_path: Path, rate: int = 44_100, transform=None) -> str:

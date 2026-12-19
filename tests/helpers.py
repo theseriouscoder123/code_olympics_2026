@@ -1,7 +1,29 @@
 """Test helpers: build note text from scale positions, so tests don't hard-code a raga's
 spelling."""
 
+from pathlib import Path
+
+import pytest
+
 from sargam.ragas import get_raga, note_token
+
+EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
+
+
+def example_files(slow_above: int) -> list:
+    """Every example program; those longer than `slow_above` phrases are marked slow.
+
+    Long examples (minutes of music) then run with the slow tests and `make roundtrip`, which keeps
+    `make test` quick without ever leaving an example untested.
+    """
+
+    def phrases(path: Path) -> int:
+        return path.read_text(encoding="utf-8").split("---\n", 1)[1].count("\n")
+
+    return [
+        pytest.param(path, marks=pytest.mark.slow) if phrases(path) > slow_above else path
+        for path in sorted(EXAMPLES_DIR.glob("*.sargam"))
+    ]
 
 
 def tokens_at(raga_name: str, positions: list[int]) -> str:
@@ -12,7 +34,10 @@ def tokens_at(raga_name: str, positions: list[int]) -> str:
 def legal(raga_name: str, positions: list[int]) -> bool:
     """Does every move land on a note the raga uses in that direction? (Asymmetric ragas.)"""
     raga = get_raga(raga_name)
-    return all(raga.allows(raga.note_at(b)[0], b - a) for a, b in zip(positions, positions[1:]))
+    return all(
+        raga.allows_move(raga.note_at(a)[0], raga.note_at(b)[0], b - a)
+        for a, b in zip(positions, positions[1:])
+    )
 
 
 def phrase_for_steps(raga_name: str, start: int, moves: list[int]) -> str:

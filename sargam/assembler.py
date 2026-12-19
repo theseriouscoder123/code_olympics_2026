@@ -477,7 +477,9 @@ class _Composer:
 
     def _may_move(self, start: int, end: int) -> bool:
         """Does the raga allow this move's direction? (Always true in symmetric ragas.)"""
-        return self.raga.allows(self.raga.note_at(end)[0], end - start)
+        return self.raga.allows_move(
+            self.raga.note_at(start)[0], self.raga.note_at(end)[0], end - start
+        )
 
     def _outside_madhya(self, position: int) -> int:
         """How far a note strays outside the middle octave; keeps melodies in a singable range."""

@@ -82,7 +82,7 @@ lower octave, a suffix `'` the upper one: `.N S R G S'`.
 ### Ragas
 
 A raga is, roughly, **a scale with rules**. If you play only the black keys of a piano you are close to Raag
-Bhupali. Sargam ships five:
+Bhupali. Sargam ships six:
 
 | Raga | Notes | Character |
 | --- | --- | --- |
@@ -91,9 +91,40 @@ Bhupali. Sargam ships five:
 | `yaman` | S R G M P D N | all seven notes with tivra Ma; romantic, evening |
 | `bhairav` | S r G m P d N | komal Re and komal Dha; solemn, dawn |
 | `khamaj` | up: S G m P D N S' · down: S' n D P m G R S | **asymmetric**; playful, night |
+| `gaud-sarang` | up: S R G m M P D S' · down: S' N D P M m G R S | **vakra (zig-zag)**; afternoon |
 
-Khamaj is the interesting one: it skips Re going up and uses komal Ni coming down, so in Khamaj **whether a
-note is legal depends on which direction you reach it from**. The grammar enforces that too (see below).
+Khamaj skips Re going up and uses komal Ni coming down, so in Khamaj **whether a note is legal depends on which
+direction you reach it from**. Gaud Sarang goes further: it is *vakra*, so some direct moves are forbidden
+(G may not climb straight to Ma, nor Pa to Dha) and the melody has to zig-zag (`S G R m G P M D P S'`). The
+grammar enforces both:
+
+```console
+$ sargam check gaud.sargam
+besur: Raag Gaud Sarang does not move up from 'G' straight to 'm'
+  --> gaud.sargam:3:7
+   |
+ 3 | S R G m ,
+   |       ^
+  = hint: it is a vakra (zig-zag) raga: turn back through another note first, as its opening phrase does (S G R m G P M D P S')
+```
+
+**Ragas are data, not code.** They live in [`sargam/ragas.toml`](sargam/ragas.toml); add your own in a file of
+your own and load it with `--ragas`:
+
+```toml
+# durga.toml
+[durga]
+aaroh = "S R m P D"
+mood = "pentatonic, joyful"
+```
+
+```bash
+sargam --ragas durga.toml compose examples/hello.sasm --raag durga -o hello_durga.sargam
+sargam --ragas durga.toml play hello_durga.sargam -o durga.wav
+```
+
+The loader checks every rule the language relies on (at least 5 notes, a unique opening phrase so recordings
+can be recognised, a `chalan` that obeys its own raga) and names the file and raga when something is wrong.
 
 ### A program
 

@@ -29,7 +29,7 @@ from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
 from sargam.pitch import DEFAULT_SA
 from sargam.quine import make_quine
-from sargam.ragas import RAGAS, get_raga
+from sargam.ragas import RAGAS, get_raga, register_file
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
 SOURCE = "a .sargam source file"
@@ -259,9 +259,10 @@ def cmd_fmt(args: argparse.Namespace) -> int:
 
 
 def cmd_ragas(args: argparse.Namespace) -> int:
+    name_width = max(len(name) for name in RAGAS)
     width = max(len(raga.tokens()) for raga in RAGAS.values())
     for raga in RAGAS.values():
-        print(f"{raga.name:<10} {raga.tokens():<{width}}  {raga.mood}")
+        print(f"{raga.name:<{name_width}}  {raga.tokens():<{width}}  {raga.mood}")
     return 0
 
 
@@ -310,6 +311,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="A programming language where every program is a raga.",
     )
     parser.add_argument("--version", action="version", version=f"sargam {__version__}")
+    parser.add_argument(
+        "--ragas",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="also load the ragas defined in FILE (TOML, like sargam/ragas.toml)",
+    )
     commands = parser.add_subparsers(dest="command", required=True, metavar="<command>")
 
     def command(
@@ -377,7 +385,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_compose_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--raag", required=True, choices=sorted(RAGAS), help="the raga to use")
+    command.add_argument(
+        "--raag", required=True, metavar="RAGA", help="the raga to use (see 'sargam ragas')"
+    )
     command.add_argument("--sa", metavar="NOTE", help=f"tonic for audio (default {DEFAULT_SA})")
     command.add_argument("--tempo", metavar="SEC", help=f"seconds per note ({DEFAULT_TEMPO})")
     command.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
@@ -418,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = build_parser().parse_args(argv)
     try:
+        for path in args.ragas:
+            register_file(path)
         return args.handler(args)
     except KeyboardInterrupt:
         print("\ninterrupted", file=sys.stderr)

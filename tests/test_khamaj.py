@@ -27,7 +27,9 @@ def test_scale_is_the_union_and_the_listing_shows_both_directions():
     assert KHAMAJ.size == 8
     assert KHAMAJ.tokens() == "S G m P D N S' / S' n D P m G R S"
     assert not KHAMAJ.symmetric
-    assert all(raga.symmetric for name, raga in RAGAS.items() if name != "khamaj")
+    assert all(
+        raga.symmetric for name, raga in RAGAS.items() if name not in ("khamaj", "gaud-sarang")
+    )
 
 
 @pytest.mark.parametrize(

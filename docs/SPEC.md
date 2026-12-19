@@ -76,8 +76,10 @@ Note: `S` and `P` have no komal/tivra variants; `s`, `p` are invalid tokens (err
 
 ## 4. Ragas
 
-Each raga defines an **aaroh** scale and an **avroh** scale (as pitch classes, ascending order within an octave).
-Four ragas are symmetric (aaroh = avroh); Khamaj is asymmetric (see §5 rule 2 and decision 18). Positions count
+Each raga defines an **aaroh** scale and an **avroh** scale (as pitch classes, ascending order within an octave),
+and optionally forbidden direct moves (**vakra**) and an opening phrase (**chalan**).
+Four ragas are symmetric (aaroh = avroh); Khamaj is asymmetric (see §5 rule 2 and decision 18); Gaud Sarang is
+asymmetric and zig-zag (§5 rule 2b, decision 24). Positions count
 degrees of the raga's *scale*, the union of aaroh and avroh, so steps and instructions are the same in all.
 
 | Raga | Notes (pitch classes) | Size | Character (for README) |
@@ -87,9 +89,14 @@ degrees of the raga's *scale*, the union of aaroh and avroh, so steps and instru
 | `yaman` | S R G M P D N | 7 | Full scale with tivra Ma, evening (simplified: aaroh = avroh) |
 | `bhairav` | S r G m P d N | 7 | Full scale, komal Re & Dha, dawn |
 | `khamaj` | aaroh S G m P D N · avroh S' n D P m G R S | 8 (union) | Asymmetric: direction-dependent grammar |
+| `gaud-sarang` | aaroh S R G m M P D · avroh S' N D P M m G R S; no G→m or P→D up | 8 (union) | Vakra (zig-zag) |
 
-Ragas live in `sargam/ragas.py` as data (dataclass `Raga(name, aaroh: tuple[int], avroh: tuple[int], ...)`).
-Adding a raga = adding data, not code. All ragas must have ≥ 5 notes (numbers use 5 digits, §6.2).
+Ragas are data in `sargam/ragas.toml` (fields `aaroh`, `avroh`, `vakra`, `chalan`, `title`, `mood`), loaded into
+`Raga` dataclasses at import; `sargam --ragas FILE` loads more from the user's own file. Adding a raga = adding
+data, not code. Loading checks everything the language relies on and reports a clean error naming the file and
+raga: notes start on S and go up, ≥ 5 notes (numbers use 5 digits, §6.3), vakra moves use the raga's notes, the
+chalan runs from S to upper S' and obeys the raga's own rules, and no two ragas share an opening phrase
+(recordings are identified by it, §7.1).
 
 **Honesty note for README:** real ragas have richer rules (characteristic phrases, emphasised notes, ornaments).
 Sargam models the note set and direction rules only — say so.
@@ -103,6 +110,9 @@ Checked per phrase, left to right, in `grammar.py`. Errors are `BesurError` with
 2. **Direction rule (only bites in asymmetric ragas):** a move *up* must land on an aaroh note, a move *down*
    on an avroh note; a repeat is always fine. The note a move leaves from is not restricted.
    → `besur: 'n' (komal Ni) is not used ascending in Raag Khamaj` (hint: reach it from above).
+2b. **Vakra rule (only bites in zig-zag ragas):** a move listed in the raga's `vakra` (e.g. `G>m`: up from G
+   straight to m) is an error; the melody must turn back through another note first (`G R m`).
+   → `besur: Raag Gaud Sarang does not move up from 'G' straight to 'm'` (hint shows the chalan).
 3. **Leap limit:** a step larger than 4 scale degrees within a phrase is an error.
    → `besur: leap of 6 degrees from 'S' to 'D''. Sargam allows at most 4 — split the phrase.`
 4. **Range:** notes must lie within mandra Sa … taar Ni (three octaves). Lexer enforces marks.
@@ -481,3 +491,10 @@ Recorded here as they are made; they override anything above that disagrees.
     note per base-5 digit) followed by the code section (composed normally). Grammar is per phrase, so the
     two texts join without re-composing. Symmetric ragas only: in Khamaj the template would need
     direction-dependent spellings. `examples/quine_yaman.sargam` round-trips through 36 minutes of audio.
+24. **Ragas as data; vakra ragas** (`sargam/ragas.toml`): the five original ragas moved from Python into TOML
+    (stdlib `tomllib`, no new dependency), with user files via `sargam --ragas FILE`. The grammar's direction
+    check became a move check (`Raga.allows_move(from, to, step)`), which also covers forbidden direct moves,
+    so a zig-zag raga needs no new code path. Gaud Sarang is modelled, simplified, as aaroh S R G m M P D,
+    avroh S R G m M P D N, with G→m and P→D forbidden going up. Its opening phrase is its chalan
+    `S G R m G P M D P S'` instead of the aaroh, which also shows that recognition does not need the plain
+    scale. The composer needs no change: its graph search only follows moves `allows_move` accepts.

@@ -5,8 +5,8 @@ from sargam.pitch import hz_to_midi, midi_to_hz, midi_to_name, parse_note_name
 from sargam.ragas import RAGAS, get_raga, note_token
 
 
-def test_registry_has_v1_ragas():
-    assert set(RAGAS) == {"bhupali", "malkauns", "yaman", "bhairav", "khamaj"}
+def test_registry_has_the_builtin_ragas():
+    assert set(RAGAS) == {"bhupali", "malkauns", "yaman", "bhairav", "khamaj", "gaud-sarang"}
 
 
 def test_bhupali_positions_match_spec_example():

@@ -17,6 +17,9 @@ dev = ["pytest>=7"]
 [project.scripts]
 sargam = "sargam.cli:main"
 
+[tool.setuptools.package-data]
+sargam = ["ragas.toml"]  # the built-in ragas are data, loaded at import
+
 [tool.setuptools.packages.find]
 include = ["sargam*"]
 

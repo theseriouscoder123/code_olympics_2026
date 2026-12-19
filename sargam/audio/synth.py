@@ -5,8 +5,9 @@ The recording is laid out so that it can be read back exactly (see transcribe.py
 * **Stereo split.** Left = melody, right = drone. Listeners hear both; the transcriber reads
   only the left channel, so the drone can never be mistaken for a note.
 * **Calibration prelude.** Like a performer announcing the raga, every recording opens with the
-  raga's aaroh from Sa to upper Sa, then a long rest. From it the transcriber learns the tonic, the
-  raga and the tempo, so `sargam listen` needs no flags.
+  raga's opening phrase (its aaroh, or its chalan for a zig-zag raga) from Sa to upper Sa, then a
+  long rest. From it the transcriber learns the tonic, the raga and the tempo, so `sargam listen`
+  needs no flags.
 * **Articulation gaps.** Each note ends with a short silence, so repeated notes (`S S P`) stay
   separate. A phrase boundary is a much longer rest, so the two can never be confused.
 
@@ -39,9 +40,8 @@ HARMONICS = (1.0, 0.55, 0.35, 0.22, 0.14, 0.08)
 
 
 def prelude_positions(program: Program) -> list[tuple[int, int]]:
-    """The calibration phrase: the raga's aaroh (ascending notes) from Sa up to upper Sa."""
-    raga = program.header.raga
-    return [(pc, 0) for pc in raga.aaroh] + [(0, 1)]
+    """The calibration phrase: the raga's chalan, or its aaroh, from Sa up to upper Sa."""
+    return list(program.header.raga.prelude)
 
 
 def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:

@@ -20,7 +20,7 @@ EXAMPLES_DIR = Path(__file__).resolve().parent
 # Which ragas each program is composed into. Hello appears in all four to show that one program
 # sounds different in every raga but means the same thing.
 EXAMPLES: dict[str, tuple[str, ...]] = {
-    "hello": ("bhupali", "malkauns", "yaman", "bhairav", "khamaj"),
+    "hello": ("bhupali", "malkauns", "yaman", "bhairav", "khamaj", "gaud-sarang"),
     "countdown": ("malkauns",),
     "fizzbuzz": ("yaman",),
     "fibonacci": ("bhairav",),
