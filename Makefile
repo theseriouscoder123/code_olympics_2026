@@ -1,7 +1,7 @@
 # Sargam developer commands. PYTHON can be overridden: make test PYTHON=python
 PYTHON ?= python3
 
-.PHONY: install test test-all roundtrip examples
+.PHONY: install test test-all roundtrip examples robustness
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -19,3 +19,7 @@ roundtrip:
 # Regenerate every example .sargam from its .sasm source. Examples are never hand-edited.
 examples:
 	$(PYTHON) examples/generate.py
+
+# Measure where the audio round trip breaks; rewrites docs/ROBUSTNESS.md (about ten minutes).
+robustness:
+	$(PYTHON) tools/robustness.py

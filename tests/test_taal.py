@@ -108,3 +108,16 @@ def test_cli_taals_and_compose(tmp_path, capsys):
     assert "taal jhaptaal" in out.read_text(encoding="utf-8")
     assert main(["compose", str(sasm), "--raag", "bhairav", "--taal", "teental"]) == 1
     assert "did you mean 'teentaal'" in capsys.readouterr().err
+
+
+def test_a_drum_stroke_in_a_rest_is_not_a_note(tmp_path):
+    # In teentaal a bayan stroke lands in a phrase rest on top of a drone pluck: in a mono mix it
+    # briefly sounds as loud as a note. The prelude shows how long real notes last.
+    from sargam.formatter import render as render_source
+    from test_roundtrip import round_trip
+
+    program = parse((EXAMPLES_DIR / "hello_gaud-sarang.sargam").read_text(encoding="utf-8"))
+    phrases = [[(n.pc, n.octave) for n in phrase.notes] for phrase in program.phrases]
+    text = render_source("gaud-sarang", "C#4", 0.2, phrases, "teentaal")
+    mono = lambda s: np.round(s.astype(float).mean(axis=1)).astype(np.int16)  # noqa: E731
+    assert round_trip(text, tmp_path, transform=mono) == text

@@ -20,7 +20,7 @@ from sargam.assembler import compose_source
 from sargam.audio.channel import Room, over_the_air
 from sargam.audio.roundtrip import verify
 from sargam.audio.synth import SAMPLE_RATE, render
-from sargam.audio.transcribe import transcribe_text
+from sargam.audio.transcribe import detect_phrases, transcribe_text
 from sargam.audio.wavfile import read_wav, write_wav
 from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
@@ -34,9 +34,12 @@ from sargam.pitch import DEFAULT_SA
 from sargam.encode import decode_program, encode_bytes
 from sargam.quine import make_quine
 from sargam.ragas import RAGAS, get_raga, register_file
+from sargam.debug import Debugger
+from sargam.midi import to_midi
+from sargam.score import Recording, score_html
 from sargam.taal import TAALS, get_taal
 from sargam.tihai import read_seal, seal
-from sargam.vm import DEFAULT_MAX_STEPS, Machine
+from sargam.vm import DEFAULT_MAX_STEPS, Machine, run
 
 SOURCE = "a .sargam source file"
 
@@ -142,6 +145,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+SCORE_MAX_STEPS = 200_000  # enough for every example; a score is drawn whether or not it ends
 MEEND_HELP = "sing legato: glide between close notes, with no gap between them"
 
 
@@ -192,6 +196,47 @@ def cmd_listen(args: argparse.Namespace) -> int:
         # The error's line/col point into the recovered source, not into the WAV file.
         err.source_text, err.source_name = text, f"<recovered from {args.file}>"
         raise
+
+
+def cmd_midi(args: argparse.Namespace) -> int:
+    program = parse(read_source(args.file))
+    decode(program)  # as for play: never perform a program with besur notes
+    output = args.output or Path(args.file).with_suffix(".mid").name
+    try:
+        Path(output).write_bytes(to_midi(program, meend=args.meend))
+    except OSError as err:
+        raise SargamError(f"cannot write '{output}': {err.strerror or err}") from None
+    print(f"wrote {output}: melody, tanpura" + (" and tabla" if program.header.taal else ""))
+    return 0
+
+
+def cmd_debug(args: argparse.Namespace) -> int:
+    text = read_source(args.file)
+    instructions = decode(parse(text))
+    input_text = read_source(args.input) if args.input else ""
+    Debugger(text, instructions, input_text).session(sys.stdin, prompt=sys.stdin.isatty())
+    return 0
+
+
+def cmd_score(args: argparse.Namespace) -> int:
+    program = parse(read_source(args.file))
+    instructions = decode(program)
+    printed = None
+    if not any(instruction.op is Op.READ for instruction in instructions):
+        try:
+            printed = run(instructions, max_steps=SCORE_MAX_STEPS)
+        except SargamError:
+            printed = None  # a program that fails or runs long is drawn without its output
+    recording = None
+    if args.listen:
+        samples, rate = read_wav(args.listen)
+        signal = samples[:, 0]  # the channel `listen` reads
+        recording = Recording(signal, rate, detect_phrases(signal, rate))
+    page = score_html(program, instructions, Path(args.file).name, recording, printed)
+    output = args.output or Path(args.file).with_suffix(".html").name
+    write_text(output, page)
+    print(f"wrote {output}: open it in a browser", file=sys.stderr)
+    return 0
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -443,6 +488,19 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--sa", metavar="NOTE", help="override the tonic, e.g. D4")
     play.add_argument("--tempo", metavar="SEC", help="override seconds per note")
     play.add_argument("--meend", action="store_true", help=MEEND_HELP)
+
+    debug = command("debug", cmd_debug, "step through a program, phrase by phrase")
+    debug.add_argument("--input", metavar="FILE", help="input text for the program's 'read'")
+
+    score = command("score", cmd_score, "draw the program as a score (an HTML page)")
+    score.add_argument("-o", "--output", metavar="HTML", help="output file (default: <name>.html)")
+    score.add_argument(
+        "--listen", metavar="WAV", help="draw this recording's spectrogram and what listen heard"
+    )
+
+    midi = command("midi", cmd_midi, "write the performance as a MIDI file, for notation software")
+    midi.add_argument("-o", "--output", metavar="MID", help="output file (default: <name>.mid)")
+    midi.add_argument("--meend", action="store_true", help="glides as pitch bends")
 
     listen = command(
         "listen", cmd_listen, "recover a program from a recording", "a .wav made by 'sargam play'"

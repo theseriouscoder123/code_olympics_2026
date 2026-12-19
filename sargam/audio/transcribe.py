@@ -51,6 +51,7 @@ ONSET_SPAN = 0.03  # an attack, blurred by the smoothing window and by echoes
 ONSET_DIP_DB = 3.5  # ... and the level just before it must be at least this far below the note's
 ONSET_WINDOW = 0.02  # longer than one period of the lowest note (65 Hz = 15 ms)
 # Notes joined by a glide (meend) are separated by the beat, as measured on the prelude.
+BLIP_SHARE = 0.4  # a body sound shorter than this share of a prelude note is not a note
 GLIDE_SKIP = 0.3  # share of a beat to skip at the start of a note reached by a glide
 BACKGROUND_WINDOW = 2.2  # longer than the longest note (tempo <= 2 s), so it always spans a gap
 # Gaps quieter than this (relative to the notes) count as silence: the melody is alone.
@@ -159,7 +160,30 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
         previous_end = end_s
     if current:
         phrases.append(current)
-    return _split_legato(phrases, measure, rate) if phrases else phrases
+    if not phrases:
+        return phrases
+    return _split_legato(_drop_blips(phrases), measure, rate)
+
+
+def _drop_blips(phrases: list[list[Segment]]) -> list[list[Segment]]:
+    """Remove sounds far shorter than any note, then regroup the phrases around the gaps left.
+
+    A drum stroke landing on a drone pluck can, for a moment, sound as loud as a note. But every
+    note sounds for most of a beat, and the prelude (always clean and first) shows how long that
+    is in this recording, so anything much shorter in the body is not a note.
+    """
+    prelude, body = phrases[0], [segment for phrase in phrases[1:] for segment in phrase]
+    if len(prelude) < 2 or not body:
+        return phrases
+    sounding = float(np.median([note.end - note.start for note in prelude]))
+    kept = [s for s in body if s.end - s.start >= BLIP_SHARE * sounding]
+    regrouped: list[list[Segment]] = []
+    for segment in kept:
+        if regrouped and segment.start - regrouped[-1][-1].end < PHRASE_GAP:
+            regrouped[-1].append(segment)
+        else:
+            regrouped.append([segment])
+    return [prelude] + regrouped
 
 
 def _split_legato(

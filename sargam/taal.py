@@ -56,20 +56,28 @@ class Taal:
         """For each matra, whether its bol has the bass drum: the taal's fingerprint."""
         return tuple(bol in BAYAN_BOLS for bol in self.theka)
 
-    def notation(self) -> str:
-        """The theka in sections, with the conventional marks: X sam, 0 khali, 2 3 ... claps."""
-        parts, start, clap = [], 0, 1
+    def marks(self) -> dict[int, str]:
+        """The first matra of each section and its conventional mark: X sam, 0 khali (a wave),
+        2 3 ... the following claps."""
+        marks, start, clap = {}, 0, 1
         for index, length in enumerate(self.vibhags):
             if index == 0 and index not in self.khali:
-                mark = "X"
+                marks[start] = "X"
             elif index in self.khali:
-                mark = "0"
+                marks[start] = "0"
             else:
                 clap += 1
-                mark = str(clap)
-            parts.append(f"{mark} " + " ".join(self.theka[start : start + length]))
+                marks[start] = str(clap)
             start += length
-        return " | ".join(parts)
+        return marks
+
+    def notation(self) -> str:
+        """The theka in sections, each headed by its mark."""
+        starts = list(self.marks().items()) + [(self.beats, "")]
+        return " | ".join(
+            f"{mark} " + " ".join(self.theka[start:end])
+            for (start, mark), (end, _) in zip(starts, starts[1:])
+        )
 
 
 def _taal(name: str, vibhags: str, khali: tuple[int, ...]) -> Taal:

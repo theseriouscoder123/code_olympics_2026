@@ -485,6 +485,43 @@ taal teentaal
 A performance resolves on sam, so `check` warns when a program in a taal ends anywhere else, and
 `compose --taal` pads the program with no-op phrases so that its final Sa lands there.
 
+### Seeing it: scores, MIDI and a debugger
+
+`sargam score` draws a program as an HTML page: every note where it sounds, on staff lines for the
+raga's own notes, the instruction under each phrase, coloured by kind, and with a taal the matras
+marked with sam (X), claps and khali (0). Give it a recording and it draws the spectrogram behind the
+notes on the same pitch axis, with the notes `listen` heard outlined on top. It is the quickest way to
+see why a damaged recording failed.
+
+```console
+$ sargam play examples/hello_bhupali.sargam -o hello.wav
+$ sargam air hello.wav -o room.wav --reverb 0.5
+$ sargam score examples/hello_bhupali.sargam --listen room.wav -o hello.html
+```
+
+`sargam midi` writes the same performance as a Standard MIDI File (melody, tanpura, and tabla on the
+percussion channel when there is a taal; `--meend` turns glides into pitch bends), so the raga opens
+in MuseScore, GarageBand or any DAW as editable notes. Like the WAV writer, it is written by hand to
+keep numpy the only dependency.
+
+`sargam debug` steps through a program phrase by phrase. Each stop shows the phrase about to be sung,
+what it means and the stack; breakpoints are source lines, `next` steps over a whole function call,
+and `list` puts a caret under the phrase in the source:
+
+```console
+$ sargam debug examples/hello_bhupali.sargam
+29 phrases; type 'h' for help
+-> 5:1     S R G D G            push 72      stack []
+(sargam) b 12
+breakpoint at line 12
+(sargam) c
+  printed 'H'
+  printed 'e'
+  printed 'l'
+breakpoint, line 12
+-> 12:1    R R D                outc         stack [108]
+```
+
 ### The tihai: a checksum you can hear
 
 A Hindustani performance often closes with a *tihai*, a phrase played three times. `sargam seal` closes a
@@ -525,6 +562,9 @@ It is slower than a 1960s modem: one to two seconds of melody per byte.
 | `sargam run FILE [--input F] [--max-steps N]` | run a program (stdin is read only if the program reads input) |
 | `sargam check FILE` | report every notation, grammar, structure and stack problem (without running) |
 | `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
+| `sargam debug FILE [--input F]` | step through a program with breakpoints, watching the stack |
+| `sargam score FILE [-o F.html] [--listen F.wav]` | draw the program as a score (with a recording's spectrogram) |
+| `sargam midi FILE [-o F.mid] [--meend]` | the performance as a MIDI file |
 | `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S] [--meend]` | render as music (`--meend`: legato, with glides) |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
 | `sargam verify FILE [--input F] [--keep F.wav] [--air] [--meend]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
@@ -564,11 +604,15 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 
 ## Testing
 
-`make test` runs about 1,000 tests in about 30 seconds: every token, grammar rule and instruction in every
+`make test` runs about 1,750 tests in about a minute: every token, grammar rule and instruction in every
 raga; every assembler macro; golden output for every example; disassemble → re-compose in all five ragas for
 every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
 stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
 huge numbers, infinite loops). `make test-all` adds the slower audio robustness tests.
+
+How far the audio holds is measured, not claimed: `make robustness` damages recordings one way at a time
+(mono mixes, low sample rates, low tonics, fast tempos, noise, reverberation, distance, small speakers,
+clock drift, legato, taal) and writes the results to [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md).
 
 ## Known limitations
 
@@ -577,9 +621,10 @@ huge numbers, infinite loops). `make test-all` adds the slower audio robustness 
   limits only. Meend (gliding) is performed and understood; gamak (oscillation) is not.
 - **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices drift in
   pitch and do not keep an exact beat, which `listen` relies on to separate notes joined by a glide.
-- **Rooms have limits.** Rooms with RT60 up to 0.8 s pass, but a microphone far from the speaker (half or
-  more of what it hears is echo) or noise near 10 dB SNR breaks the round trip; it then fails with an
-  error or a visibly different source.
+- **Rooms have limits** (measured in [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md)). Every program survives
+  noise down to 15 dB SNR, RT60 up to 0.5 s, speakers with no bass below 800 Hz and 2% clock drift;
+  beyond that (10 dB SNR, RT60 1.2 s, a microphone far from the speaker, 5% drift) some or all fail.
+  A failure is always visible: an error, or a source that differs.
 - **Programs are long as music.** Each instruction is a phrase, so Hello World is about 30 seconds.
 
 ## Prior art
@@ -601,12 +646,14 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 
 ```text
 sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish, analysis, quine, tihai,
-               encode, explain, formatter, suggest, cli; ragas.py + ragas.toml (the ragas, as data)
+               encode, taal, explain, debug, score, midi, performance (timeline), formatter, suggest,
+               cli; ragas.py + ragas.toml (the ragas, as data)
 sargam/audio/  synth (play), transcribe (listen), spectral (pitch under a drone), channel (the room),
-               roundtrip (verify), wavfile
+               tabla, rhythm (hearing the taal), roundtrip (verify), wavfile
+tools/         robustness.py (writes docs/ROBUSTNESS.md)
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
 tests/         pytest suite
-docs/          SPEC.md (language reference), PLAN.md, CONTEXT.md
+docs/          SPEC.md (language reference), ROBUSTNESS.md (measured limits), PLAN.md, CONTEXT.md
 ```
 
 ## License

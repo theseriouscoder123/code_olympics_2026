@@ -557,3 +557,20 @@ Recorded here as they are made; they override anything above that disagrees.
     Each piece is measured after skipping 30% of a beat (the glide), keeping at least half a beat; equal
     neighbouring pitches are merged back. Stress: 40/40 (6 examples × stereo/mono/room, Sa C3 and B4 at
     tempos 0.1–1.0, every raga's full scale).
+30. **Robustness is measured** (`tools/robustness.py` → `docs/ROBUSTNESS.md`, `make robustness`): one axis
+    varied at a time from the defaults, four programs per condition, byte-exact or not, the first
+    failure reason recorded. Deterministic. The README's limits section quotes it.
+31. **MIDI export** (`sargam midi`, `sargam/midi.py`): type-1 SMF, 480 ticks per beat at 60 bpm (a tick is
+    1/480 s). Track 1 melody (GM 20 reed organ), track 2 tanpura (GM 104 sitar, the synth's pluck cycle),
+    track 3 the theka on channel 10 (dayan as bongo/conga keys 60–63, bayan as low conga 64). Timing
+    comes from `sargam/performance.py`, the timeline shared with the score. Meend: a group of close
+    notes is one held key with raised-cosine pitch bends (range 12 semitones via RPN 0); a group that
+    would drift beyond 12 semitones re-strikes. Hand-written to keep numpy the only dependency.
+32. **Visual score** (`sargam score`, `sargam/score.py`): self-contained HTML with one SVG per 10 s; staff
+    lines are the raga's notes; phrases are coloured by instruction kind and labelled; taal matras with
+    their marks (`Taal.marks`). `--listen F.wav` adds the left channel's spectrogram (~90 ms Hann,
+    100 columns per second, resampled onto the score's semitone axis, −60 dB floor, a hand-encoded PNG)
+    and outlines the segments `listen` detected.
+33. **Debugger** (`sargam debug`, `sargam/debug.py`): commands from a stream (scriptable, testable); a
+    prompt only on a terminal. Breakpoints are source lines; `next` runs until the call depth returns;
+    program input comes from `--input`, never from the command stream.
