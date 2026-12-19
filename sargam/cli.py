@@ -28,6 +28,7 @@ from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
 from sargam.pitch import DEFAULT_SA
+from sargam.quine import make_quine
 from sargam.ragas import RAGAS, get_raga
 from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
@@ -236,6 +237,13 @@ def _compose(sasm: str, args: argparse.Namespace) -> str:
     return compose_source(sasm, get_raga(args.raag), sa=sa, tempo=tempo)
 
 
+def cmd_quine(args: argparse.Namespace) -> int:
+    sa = parse_sa(args.sa) if args.sa else DEFAULT_SA
+    tempo = parse_tempo(args.tempo) if args.tempo else DEFAULT_TEMPO
+    emit(make_quine(get_raga(args.raag), sa, tempo), args.output)
+    return 0
+
+
 def cmd_disasm(args: argparse.Namespace) -> int:
     write_exact(disassemble(load_program(args.file)))
     return 0
@@ -355,6 +363,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_compose_options(bf)
     bf.add_argument("--sasm", action="store_true", help="print the intermediate .sasm instead")
     command("disasm", cmd_disasm, "show a program as readable assembly (.sasm)")
+    quine = commands.add_parser("quine", help="write a raga that prints its own source")
+    _add_compose_options(quine)
+    quine.set_defaults(handler=cmd_quine)
 
     fmt = command("fmt", cmd_fmt, "rewrite a program in canonical form")
     fmt.add_argument("-w", "--write", action="store_true", help="overwrite the file")

@@ -1,0 +1,70 @@
+# A Brainfuck interpreter, written in Bandish and performed as a raga.
+# Input: a Brainfuck program, then '!', then the input for that program.
+# Turing completeness from the inside: any Brainfuck program runs on this melody.
+array code[1200]
+array jump[1200]     # for each bracket, where its partner is
+array tape[300]
+array open[100]      # brackets still waiting for their partner
+
+# Read the program up to '!' (or the end of input), keeping only the eight commands.
+let length = 0
+let c = read()
+while c != '!' and c != -1 {
+    if c == '+' or c == '-' or c == '<' or c == '>' or c == '.' or c == ',' or c == '[' or c == ']' {
+        code[length] = c
+        length = length + 1
+    }
+    c = read()
+}
+
+# Pair the brackets up front, as Sargam itself does with loop and end.
+let depth = 0
+let ok = 1
+let i = 0
+while i < length and ok {
+    if code[i] == '[' {
+        open[depth] = i
+        depth = depth + 1
+    } elif code[i] == ']' {
+        if depth == 0 {
+            println("unmatched ] at command ", i)
+            ok = 0
+        } else {
+            depth = depth - 1
+            jump[i] = open[depth]
+            jump[open[depth]] = i
+        }
+    }
+    i = i + 1
+}
+if depth > 0 and ok {
+    println("unmatched [")
+    ok = 0
+}
+
+# Run it: cells hold 0..255; end of input stores 0.
+let pc = 0
+let cell = 0
+while pc < length and ok {
+    let op = code[pc]
+    if op == '+' {
+        tape[cell] = (tape[cell] + 1) % 256
+    } elif op == '-' {
+        tape[cell] = (tape[cell] + 255) % 256
+    } elif op == '>' {
+        cell = cell + 1
+    } elif op == '<' {
+        cell = cell - 1
+    } elif op == '.' {
+        putc(tape[cell])
+    } elif op == ',' {
+        let x = read()
+        if x == -1 { x = 0 }
+        tape[cell] = x
+    } elif op == '[' {
+        if tape[cell] == 0 { pc = jump[pc] }
+    } elif op == ']' {
+        if tape[cell] != 0 { pc = jump[pc] }
+    }
+    pc = pc + 1
+}

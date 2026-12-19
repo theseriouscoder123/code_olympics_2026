@@ -465,7 +465,19 @@ Recorded here as they are made; they override anything above that disagrees.
     stack-neutral, and for functions never called. A loop whose `end` follows `push 0` never repeats (the
     `if`/`not` macros) and is treated as a branch. When unsure (e.g. a function's effect never settles) it
     stays silent. A property test runs 300 random programs and checks no stack error is a false alarm.
+    Widening happens only at loop heads; recursive function summaries start from "never returns" and are
+    refined to a fixed point (the first pass sees only base cases, so the result is exact). The quine's
+    data-draining loop (runs until it meets a 0) gets warnings: depth analysis cannot see values.
 21. **Bandish**, a high-level language compiled to `.sasm` (§8b), so real programs can be written: examples
     `primes` (sieve), `hanoi` (recursion), `sort` (insertion sort), `guess` (interactive binary search),
     `rot13` (text filter) and `collatz`. Their golden outputs come from independent Python implementations.
     Examples longer than 250 phrases round-trip in `make roundtrip` and the slow tests, keeping `make test` fast.
+22. **Brainfuck interpreter in Bandish** (`examples/bf_interpreter.bandish`): input is a Brainfuck program, `!`,
+    then its input; brackets are paired before running; 8-bit cells, 300 cells, EOF stores 0. Tested against
+    the reference interpreter on 25 random programs. Together with `sargam bf` this shows Turing completeness
+    both ways: Brainfuck compiles into ragas, and a raga interprets Brainfuck.
+23. **Quines** (`sargam quine`, `sargam/quine.py`): data section (a `push 0` sentinel, then one push per
+    character of the code section, spelled with a fixed template: Sa, the next note, then one middle-octave
+    note per base-5 digit) followed by the code section (composed normally). Grammar is per phrase, so the
+    two texts join without re-composing. Symmetric ragas only: in Khamaj the template would need
+    direction-dependent spellings. `examples/quine_yaman.sargam` round-trips through 36 minutes of audio.

@@ -62,6 +62,9 @@ class Effect:
     net: Depth
 
 
+_NEVER_RETURNS = Effect(0, Depth(0, 0))  # identity-compared marker, never used as an effect
+
+
 def analyze(instructions: list[Instruction]) -> list[SargamError]:
     """Stack errors and warnings for a decoded (linked) program, in source order."""
     effects = _function_effects(instructions)
@@ -79,13 +82,18 @@ def analyze(instructions: list[Instruction]) -> list[SargamError]:
 def _function_effects(instructions: list[Instruction]) -> dict[int, Effect | None]:
     """The stack effect of every function (FN index -> Effect, or None if it cannot be pinned down).
 
-    Recursive functions depend on their own effect, so start by assuming every function is neutral
-    and re-analyse until nothing changes, as a type checker does with recursive definitions.
+    Recursive functions depend on their own effect, so start from "never returns" (no entry: a
+    path through a call to it goes nowhere) and re-analyse until nothing changes. The first pass
+    then sees only the base cases, which are exact; each pass adds paths that recurse once more.
     """
     starts = [index for index, ins in enumerate(instructions) if ins.op is Op.FN]
-    effects: dict[int, Effect | None] = {start: Effect(0, Depth(0, 0)) for start in starts}
+    effects: dict[int, Effect | None] = {}
     for _ in range(10):
-        updated = {start: _effect_of(instructions, effects, start) for start in starts}
+        updated = {
+            start: effect
+            for start in starts
+            if (effect := _effect_of(instructions, effects, start)) is not _NEVER_RETURNS
+        }
         if updated == effects:
             return effects
         effects = updated
@@ -97,8 +105,10 @@ def _effect_of(
 ) -> Effect | None:
     flow = _Flow(instructions, effects, start=start + 1, entry=Depth(0, 0), relative=True)
     flow.run()
-    if flow.unknown or flow.exit is None:
+    if flow.unknown:
         return None
+    if flow.exit is None:
+        return _NEVER_RETURNS  # so far no path reaches 'ret' (e.g. only the recursive one)
     return Effect(flow.needs, flow.exit)
 
 
@@ -129,6 +139,8 @@ class _Flow:
         self.needs = 0.0
         self.exit: Depth | None = None
         self.unknown = False
+        # Widen only where loops jump back to; everything else follows from those exactly.
+        self.loop_heads = {ins.target + 1 for ins in instructions if ins.op is Op.END}
 
     def run(self) -> list[SargamError]:
         work = [(self.start, self.entry)]
@@ -150,10 +162,12 @@ class _Flow:
         if new == old:
             return []
         self.visits[index] = self.visits.get(index, 0) + 1
-        if old is not None and self.visits[index] > WIDEN_AFTER:
-            new = Depth(
-                -INF if new.low < old.low else new.low, INF if new.high > old.high else new.high
-            )
+        if old is not None and index in self.loop_heads and self.visits[index] > WIDEN_AFTER:
+            # A depth still falling or rising after several passes can go arbitrarily far. In the
+            # main program it can never go below 0 (the VM stops first), so the floor is 0.
+            floor = -INF if self.relative else 0
+            low = floor if new.low < old.low else new.low
+            new = Depth(low, INF if new.high > old.high else new.high)
             if self.relative and new.low == -INF:
                 self.unknown = True  # a loop that keeps consuming arguments: give up quietly
                 return []
@@ -164,7 +178,9 @@ class _Flow:
         ins = self.instructions[index]
         needs, net = STACK_NEEDS[ins.op], Depth(NET[ins.op], NET[ins.op])
         if ins.op is Op.CALL:
-            effect = self.effects.get(ins.target)
+            if ins.target not in self.effects:
+                return []  # the function is not known to return yet (see _function_effects)
+            effect = self.effects[ins.target]
             if effect is None:
                 self.unknown = True
                 return []

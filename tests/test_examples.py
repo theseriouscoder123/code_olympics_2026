@@ -25,7 +25,7 @@ SARGAM_FILES = sorted(EXAMPLES_DIR.glob("*.sargam"))
 
 
 def test_every_example_is_listed_in_the_generator():
-    assert set(SARGAM_FILES) == set(GENERATED)
+    assert set(SARGAM_FILES) == {path for path in GENERATED if path.suffix == ".sargam"}
 
 
 @pytest.mark.parametrize("path", SARGAM_FILES, ids=lambda p: p.name)

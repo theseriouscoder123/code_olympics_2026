@@ -15,6 +15,8 @@ from sargam.lexer import parse
 from sargam.vm import run
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
+
+
 def _phrases(path: Path) -> int:
     return path.read_text(encoding="utf-8").split("---\n", 1)[1].count("\n")
 

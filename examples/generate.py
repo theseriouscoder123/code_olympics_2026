@@ -12,6 +12,7 @@ from pathlib import Path
 from sargam.assembler import compose_source
 from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
+from sargam.quine import make_quine
 from sargam.ragas import get_raga
 
 EXAMPLES_DIR = Path(__file__).resolve().parent
@@ -33,7 +34,11 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "guess": ("yaman",),
     "rot13": ("khamaj",),
     "collatz": ("bhupali",),
+    "bf_interpreter": ("malkauns",),  # input: bf_hello.bf, then !
 }
+
+
+QUINE_RAGA = "yaman"  # made by `sargam quine`, not composed from a source file
 
 
 def generated_files() -> dict[Path, str]:
@@ -43,6 +48,10 @@ def generated_files() -> dict[Path, str]:
         sasm = _sasm_source(name)
         for raga in ragas:
             files[EXAMPLES_DIR / f"{name}_{raga}.sargam"] = compose_source(sasm, get_raga(raga))
+    # A quine prints its own source, so its expected output is itself.
+    quine = make_quine(get_raga(QUINE_RAGA))
+    files[EXAMPLES_DIR / f"quine_{QUINE_RAGA}.sargam"] = quine
+    files[EXAMPLES_DIR / "quine.out"] = quine
     return files
 
 

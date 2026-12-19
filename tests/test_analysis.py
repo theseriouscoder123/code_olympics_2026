@@ -82,7 +82,15 @@ def test_every_example_is_clean():
     from pathlib import Path
 
     for path in sorted((Path(__file__).parent.parent / "examples").glob("*.sargam")):
-        assert analyze(decode(parse(path.read_text(encoding="utf-8")))) == [], path.name
+        problems = analyze(decode(parse(path.read_text(encoding="utf-8"))))
+        if path.name.startswith("quine"):
+            # The quine drains its data with a loop that runs until it meets a 0 on the stack. The
+            # analysis tracks depths, not values, so it rightly cannot prove the stack lasts; it may
+            # warn, but must never call this correct program certainly broken.
+            assert problems and all(isinstance(p, SargamWarning) for p in problems)
+            assert problems[0].message == "each pass through this loop leaves the stack 1 shallower"
+        else:
+            assert problems == [], path.name
 
 
 @pytest.mark.parametrize("seed", range(40))

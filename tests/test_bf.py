@@ -1,6 +1,7 @@
 """Brainfuck translation: fixed programs plus differential tests against a reference interpreter."""
 
 import random
+from pathlib import Path
 
 import pytest
 
@@ -159,3 +160,36 @@ def test_bf_cli_bracket_error(tmp_path, capsys):
     assert main(["bf", str(path), "--raag", "yaman"]) == 1
     err = capsys.readouterr().err
     assert "brainfuck error: ']' without a matching '['" in err and "bad.bf:2:2" in err
+
+
+# ---------------------------------------------------------------------------------------------
+# The other direction: a Brainfuck interpreter written in Bandish, running as a raga
+# ---------------------------------------------------------------------------------------------
+
+INTERPRETER = Path(__file__).resolve().parent.parent / "examples" / "bf_interpreter_malkauns.sargam"
+
+
+@pytest.fixture(scope="module")
+def interpreter():
+    from sargam.lexer import parse as parse_sargam
+
+    return decode(parse_sargam(INTERPRETER.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_interpreter_in_sargam_matches_reference(interpreter, seed):
+    rng = random.Random(1000 + seed)
+    while True:
+        code = _random_bf(rng, 30)
+        expected = reference_bf(code, "xyz")
+        if expected is not None:
+            break
+    assert run(interpreter, input_text=f"{code}!xyz") == expected
+
+
+@pytest.mark.parametrize(
+    "program, output",
+    [("]", "unmatched ] at command 0\n"), ("[[]", "unmatched [\n"), (",[.,]!", "")],
+)
+def test_interpreter_in_sargam_edge_cases(interpreter, program, output):
+    assert run(interpreter, input_text=program) == output

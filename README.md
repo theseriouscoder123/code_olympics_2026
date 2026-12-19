@@ -320,6 +320,34 @@ sargam run bf_hello.sargam          # Hello, World!
 Beyond the fixed examples, the tests run **80 random Brainfuck programs** through Sargam in random ragas and
 check that the output matches an independent reference interpreter.
 
+It also works from the inside: `examples/bf_interpreter.bandish` is a Brainfuck interpreter *written in
+Bandish*, composed into Raag Malkauns (1,200 phrases, about 20 minutes of music). Give it a Brainfuck program,
+`!`, then that program's input:
+
+```bash
+printf ',[.,]!any text' | sargam run examples/bf_interpreter_malkauns.sargam      # echoes "any text"
+sargam run examples/bf_interpreter_malkauns.sargam --input examples/bf_interpreter.in   # Hello, World!
+```
+
+25 more random Brainfuck programs are run through this melody and compared with the reference interpreter.
+
+### A raga that sings itself
+
+`sargam quine --raag yaman` writes a program whose output is **its own source code**, byte for byte. Its first
+section is data (one `push` phrase per character of the second section, in a fixed spelling); the second
+section moves the data into memory, prints the header, re-spells every data phrase from its number, then
+prints the characters, which are itself. Played and transcribed, it still prints itself:
+
+```console
+$ sargam quine --raag yaman -o quine.sargam
+$ sargam run quine.sargam | cmp - quine.sargam && echo "prints itself"
+prints itself
+$ sargam verify quine.sargam
+played quine.sargam: 2167.6 s of audio, 1887 phrases
+PASS  listen recovered the source byte for byte
+PASS  both run to the same output (21691 characters)
+```
+
 ---
 
 ## The audio round trip
@@ -371,6 +399,7 @@ files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and
 | `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
 | `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
 | `sargam disasm FILE` | read a program back as assembly |
+| `sargam quine --raag R [-o F]` | write a raga that prints its own source |
 | `sargam fmt FILE [-w]` | rewrite in canonical form |
 | `sargam ragas` | list the ragas |
 
