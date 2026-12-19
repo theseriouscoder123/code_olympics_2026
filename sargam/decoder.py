@@ -1,8 +1,9 @@
 """Phrases -> instructions: meaning lives in the movement between notes.
 
 The opcode comes from the first step (in scale degrees) of a phrase; if the first two notes are the
-same, from the second step. Because steps are counted along the raga's own scale, the same melody
-shape means the same instruction in every raga and every key. See SPEC section 6.2 for the table.
+same, from the second step; if the first three are the same (a sustained note), from the third.
+Because steps are counted along the raga's own scale, the same melody shape means the same
+instruction in every raga and every key. See SPEC section 6.2 for the table.
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ class Op(Enum):
     STORE = "store"
     LOAD = "load"
     READ = "read"
+    CALL = "call"
+    RET = "ret"
+    FN = "fn"
 
 
 # fmt: off
@@ -48,12 +52,20 @@ REPEAT_OPS: dict[int, Op] = {
     +1: Op.DUP, -1: Op.SWAP, +2: Op.OVER, -2: Op.MOD,
     +3: Op.OUTC, -3: Op.OUTN, +4: Op.STORE, -4: Op.LOAD, 0: Op.READ,
 }
+# Sustained first note (s1 == s2 == 0): third step -> op. Three notes alone are READ.
+# Functions: `fn n` ... `ret` defines function n (skipped when reached), `call n` runs it.
+SUSTAIN_OPS: dict[int, Op] = {+1: Op.CALL, -1: Op.RET, +2: Op.FN}
 # fmt: on
 OP_TO_STEPS: dict[Op, tuple[int, ...]] = {
     **{op: (step,) for step, op in STEP_OPS.items()},
     **{op: (0, step) for step, op in REPEAT_OPS.items()},
+    **{op: (0, 0, step) for step, op in SUSTAIN_OPS.items()},
     Op.NOP: (),
 }
+# Ops whose operand is written as base-5 digit notes after their head.
+OPERAND_OPS = {Op.PUSH, Op.CALL, Op.FN}
+# Ops that run a function or are part of one; the rest are plain stack operations.
+FUNCTION_OPS = {Op.CALL, Op.RET, Op.FN}
 
 
 @dataclass(frozen=True)
@@ -86,7 +98,7 @@ def decode(program: Program, errors: list[SargamError] | None = None) -> list[In
             instructions.append(decode_phrase(phrase, raga))
         except DecodeError as err:
             report(err, errors)
-    return match_loops(instructions, errors)
+    return link(instructions, errors)
 
 
 def diagnose(text: str, limit: int = 50) -> list[SargamError]:
@@ -128,7 +140,13 @@ def decode_phrase(phrase: Phrase, raga: Raga) -> Instruction:
             "(e.g. 'S S R' = dup)",
         )
     op = _lookup(REPEAT_OPS, moves[1], notes[2])
-    _expect_length(phrase, op, 3)
+    if op is not Op.READ or len(notes) == 3:
+        _expect_length(phrase, op, 3)
+        return Instruction(op, phrase)
+    op = _lookup(SUSTAIN_OPS, moves[2], notes[3])
+    if op in OPERAND_OPS:
+        return Instruction(op, phrase, operand=_digits_value(notes[4:], raga))
+    _expect_length(phrase, op, 4)
     return Instruction(op, phrase)
 
 
@@ -136,7 +154,11 @@ def _lookup(table: dict[int, Op], step: int, note: Note) -> Op:
     # Grammar limits leaps to 4, so a miss means decode() was bypassed; still fail cleanly.
     if step not in table:
         raise DecodeError(
-            f"step of {step} degrees has no instruction", line=note.line, col=note.col
+            f"step of {step:+d} degrees has no instruction here",
+            line=note.line,
+            col=note.col,
+            length=len(note.text),
+            hint="after a sustained note (three the same), step +1 = call, -1 = ret, +2 = fn",
         )
     return table[step]
 
@@ -174,25 +196,82 @@ def _digits_value(digits: tuple[Note, ...], raga: Raga) -> int:
     return value
 
 
-def match_loops(
+def link(
     instructions: list[Instruction], errors: list[SargamError] | None = None
 ) -> list[Instruction]:
-    """Pair every LOOP with its END so the VM can jump in one step; unbalanced loops are errors."""
-    matched = list(instructions)
+    """Resolve every jump up front so the VM moves in one step, and reject broken structure.
+
+    LOOP/END and FN/RET are paired (a loop may not cross a function's edge; functions do not nest),
+    and each CALL points at its FN. Functions may be called before they are defined.
+    """
+    linked = list(instructions)
     open_loops: list[int] = []
-    for index, instruction in enumerate(instructions):
-        if instruction.op is Op.LOOP:
+    function: int | None = None  # index of the FN whose body we are in
+    functions: dict[int, int] = {}  # label -> FN index
+    for index, ins in enumerate(instructions):
+        if ins.op is Op.LOOP:
             open_loops.append(index)
-        elif instruction.op is Op.END:
-            if not open_loops:
-                report(_bracket_error("'end' without a matching 'loop'", instruction), errors)
+        elif ins.op is Op.END:
+            if not open_loops or (function is not None and open_loops[-1] < function):
+                report(_bracket_error("'end' without a matching 'loop'", ins), errors)
                 continue
             start = open_loops.pop()
-            matched[start] = _with_target(matched[start], index)
-            matched[index] = _with_target(instruction, start)
+            linked[start] = _with_target(linked[start], index)
+            linked[index] = _with_target(ins, start)
+        elif ins.op is Op.FN:
+            if function is not None:
+                report(
+                    _function_error("functions cannot be defined inside a function", ins), errors
+                )
+                continue
+            if ins.operand in functions:
+                report(_function_error(f"function {ins.operand} is defined twice", ins), errors)
+            functions.setdefault(ins.operand or 0, index)
+            function = index
+        elif ins.op is Op.RET:
+            if function is None:
+                report(_function_error("'ret' outside a function", ins), errors)
+                continue
+            while open_loops and open_loops[-1] > function:
+                report(
+                    _bracket_error(
+                        "'loop' is not closed before 'ret'", instructions[open_loops.pop()]
+                    ),
+                    errors,
+                )
+            linked[function] = _with_target(linked[function], index)
+            linked[index] = _with_target(ins, function)
+            function = None
     for start in open_loops:
         report(_bracket_error("'loop' is never closed", instructions[start]), errors)
-    return matched
+    if function is not None:
+        report(
+            _function_error("function is never closed with 'ret'", instructions[function]), errors
+        )
+    for index, ins in enumerate(instructions):
+        if ins.op is Op.CALL:
+            if ins.operand in functions:
+                linked[index] = _with_target(ins, functions[ins.operand])
+            else:
+                known = ", ".join(map(str, sorted(functions))) or "none"
+                report(
+                    _function_error(
+                        f"there is no function {ins.operand}", ins, f"defined: {known}"
+                    ),
+                    errors,
+                )
+    return linked
+
+
+def _function_error(message: str, instruction: Instruction, hint: str | None = None) -> DecodeError:
+    phrase = instruction.phrase
+    return DecodeError(
+        message,
+        line=phrase.line,
+        col=phrase.col,
+        length=phrase_width(phrase),
+        hint=hint or "a function is 'fn n' (a sustained note, then +2) ... 'ret' (then -1)",
+    )
 
 
 def _with_target(instruction: Instruction, target: int) -> Instruction:

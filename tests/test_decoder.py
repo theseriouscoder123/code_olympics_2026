@@ -1,13 +1,13 @@
 import pytest
 from helpers import phrase_for_steps, source
 
-from sargam.decoder import OP_TO_STEPS, Op, decode
+from sargam.decoder import OP_TO_STEPS, OPERAND_OPS, Op, decode, decode_phrase
 from sargam.errors import BesurError, DecodeError
 from sargam.lexer import parse
 from sargam.ragas import RAGAS
 
 RAGA_NAMES = list(RAGAS)
-NO_LOOP_OPS = [op for op in Op if op not in (Op.LOOP, Op.END)]
+ALL_OPS = list(Op)
 
 
 def decode_body(raga, body):
@@ -15,14 +15,15 @@ def decode_body(raga, body):
 
 
 @pytest.mark.parametrize("raga", RAGA_NAMES)
-@pytest.mark.parametrize("op", NO_LOOP_OPS, ids=lambda op: op.value)
+@pytest.mark.parametrize("op", ALL_OPS, ids=lambda op: op.value)
 def test_every_op_in_every_raga(raga, op):
+    # One phrase at a time: whole programs also need matching loops and defined functions.
     moves = list(OP_TO_STEPS[op])
-    body = phrase_for_steps(raga, 5, moves) + " ,"
-    [instruction] = decode_body(raga, body)
+    program = parse(source(raga, phrase_for_steps(raga, 5, moves) + " ,"))
+    instruction = decode_phrase(program.phrases[0], program.header.raga)
     assert instruction.op is op
-    if op is Op.PUSH:
-        assert instruction.operand == 0  # no digits -> push 0
+    if op in OPERAND_OPS:
+        assert instruction.operand == 0  # no digits -> 0
 
 
 @pytest.mark.parametrize("raga", RAGA_NAMES)

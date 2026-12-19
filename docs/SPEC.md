@@ -155,9 +155,20 @@ Phrases with s1 ≠ 0 other than `PUSH` must have exactly 2 notes; extra notes a
 | 0, -3 | `OUTN` | a → | Print a as decimal (no newline) |
 | 0, +4 | `STORE` | v addr → | `mem[addr] = v` (mem is a dict, default 0) |
 | 0, -4 | `LOAD` | addr → v | `v = mem[addr]` |
-| 0, 0 | `READ` | → c | Read one char of input, push its code point, or -1 at EOF |
+| 0, 0 | `READ` | → c | Read one char of input, push its code point, or -1 at EOF (exactly 3 notes) |
 
-Three-note `s1 = 0` phrases only (4+ notes → error).
+Three-note `s1 = 0` phrases, except a **sustained note** (first three notes the same), where a fourth note's step
+`s3` chooses a function instruction:
+
+| s1, s2, s3 | Op | Notes |
+| --- | --- | --- |
+| 0, 0, +1 | `CALL n` | Label `n` = digits after the 4th note (§6.3). Pushes the return address and enters function `n`. |
+| 0, 0, -1 | `RET` | Ends a function definition; returns to the caller. Exactly 4 notes. |
+| 0, 0, +2 | `FN n` | Starts the definition of function `n` (digits as for `CALL`). Reached in normal flow, the whole body up to its `RET` is skipped. |
+
+Linking (before execution): `FN`/`RET` pair up like brackets; functions do not nest; a loop may not cross a function's
+edge; labels are unique; every `CALL` names a defined function (definitions may come after calls). Arguments and
+results travel on the data stack. The return stack is separate and limited to 10,000 nested calls.
 
 **Brackets:** `LOOP`/`END` must balance across the program → checked before execution
 (`unmatched LOOP at line 3, col 7`). A loop is a `while top != 0` loop. An `if` is built in the assembler
@@ -410,3 +421,8 @@ Recorded here as they are made; they override anything above that disagrees.
     digit 1 cannot be sung. The composer then pushes it as two singable numbers and adds them
     (`push 26` → `push 25 push 1 add`; about 18% of numbers below 20,000), the way a compiler substitutes
     instructions. The prelude plays the aaroh (S G m P D N S'), which also identifies the raga.
+19. **Functions** (`fn n` / `ret` / `call n`) use the one free family of the opcode table: a note sustained three
+    times, then moved from. `S S S` alone stays `READ`, so every earlier program means the same. Labels are base-5
+    digit notes like `push`, numbered by the assembler in order of first mention (`fn NAME`, `call NAME`). No
+    nesting, one `RET` per function (early exit is an `if`); calls are resolved before the program starts, so an
+    undefined function is an error at `check` time, not when it is reached.

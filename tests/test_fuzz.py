@@ -48,6 +48,7 @@ SASM_SOUP = (
     "push 1 -5 'a' '\\n' print \"hi\" \"x\\q\" dup pop add sub mul div mod".split()
     + "loop end if else endif".split()
     + 'set get v neg not eq outc outn read store load swap over nop @ # "open'.split()
+    + "fn call ret f g fn call ret".split()
     + ["\n", "99999999999999999999"]
 )
 

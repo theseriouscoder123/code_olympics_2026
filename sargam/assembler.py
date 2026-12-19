@@ -14,6 +14,8 @@ Macros (all expand to plain instructions, see SPEC section 8):
     set NAME  get NAME              named memory cells (addresses 0, 1, 2 ... in order of use)
     if ... [else ...] endif         consumes the top value; runs the first branch if it is non-zero.
                                     With 'else', the first branch must leave the stack unchanged.
+    fn NAME ... ret   call NAME     functions (numbered 0, 1, 2 ... in order of first mention);
+                                    arguments and results travel on the stack
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from sargam.decoder import OP_TO_STEPS, Op
+from sargam.decoder import OP_TO_STEPS, OPERAND_OPS, Op
 from sargam.errors import AssemblyError
 from sargam.formatter import NoteSpec, render
 from sargam.grammar import MAX_LEAP
@@ -31,8 +33,9 @@ from sargam.pitch import DEFAULT_SA
 from sargam.ragas import DIGIT_BASE, MAX_OCTAVE, MIN_OCTAVE, Raga
 from sargam.suggest import did_you_mean
 
-PRIMITIVES = {op.value: op for op in Op if op is not Op.PUSH}
-MACROS = {"push", "print", "neg", "not", "eq", "set", "get", "if", "else", "endif"}
+PRIMITIVES = {op.value: op for op in Op if op not in OPERAND_OPS}
+MACROS = {"push", "print", "neg", "not", "eq", "set", "get", "if", "else", "endif", "fn", "call"}
+NAMED = ("set", "get", "fn", "call")  # words whose argument is a name
 RESERVED = set(PRIMITIVES) | MACROS
 
 _TOKEN_RE = re.compile(
@@ -113,6 +116,9 @@ class _Assembler:
         self.pos = 0
         self.out: list[AsmInstruction] = []
         self.variables: dict[str, int] = {}
+        self.functions: dict[str, int] = {}
+        self.defined: set[str] = set()
+        self.called: dict[str, Token] = {}  # first call of each function, for error messages
         self.has_else = _match_blocks(tokens)
 
     def run(self) -> list[AsmInstruction]:
@@ -122,6 +128,19 @@ class _Assembler:
             if token.kind != "word":
                 raise _stray_literal(token)
             self._word(token)
+        for name, token in self.called.items():
+            if name not in self.defined:
+                guess = did_you_mean(name, self.defined)
+                raise AssemblyError(
+                    f"there is no function '{name}'",
+                    line=token.line,
+                    col=token.col,
+                    hint=(
+                        f"did you mean '{guess}'?"
+                        if guess
+                        else f"define it with 'fn {name}' ... 'ret'"
+                    ),
+                )
         return self.out
 
     def _next(self) -> Token:
@@ -161,6 +180,8 @@ class _Assembler:
             self._not(token)
         elif name in ("set", "get"):
             self._variable(token)
+        elif name in ("fn", "call"):
+            self._function(token, name)
         elif name in ("if", "else", "endif"):
             self._block(token, name)
         else:
@@ -196,16 +217,31 @@ class _Assembler:
         self._emit(at, (Op.PUSH, 1), Op.SWAP, Op.LOOP, Op.POP, Op.POP)
         self._emit(at, (Op.PUSH, 0), (Op.PUSH, 0), Op.END, Op.POP)
 
-    def _variable(self, at: Token) -> None:
-        arg = self._argument(at, ("word",), "a variable name")
+    def _name(self, at: Token, what: str) -> str:
+        arg = self._argument(at, ("word",), f"a {what} name")
         name = arg.text.lower()
         if name in RESERVED:
             raise AssemblyError(
-                f"'{arg.text}' is an instruction, not a variable name",
+                f"'{arg.text}' is an instruction, not a {what} name",
                 line=arg.line,
                 col=arg.col,
                 length=len(arg.text),
             )
+        return name
+
+    def _function(self, at: Token, word: str) -> None:
+        name = self._name(at, "function")
+        if word == "fn":
+            if name in self.defined:
+                raise AssemblyError(f"function '{name}' is defined twice", line=at.line, col=at.col)
+            self.defined.add(name)
+        else:
+            self.called.setdefault(name, self.tokens[self.pos - 1])
+        label = self.functions.setdefault(name, len(self.functions))
+        self._emit(at, (Op.FN if word == "fn" else Op.CALL, label))
+
+    def _variable(self, at: Token) -> None:
+        name = self._name(at, "variable")
         address = self.variables.setdefault(name, len(self.variables))
         self._emit(at, (Op.PUSH, address), Op.STORE if at.text.lower() == "set" else Op.LOAD)
 
@@ -233,9 +269,23 @@ def _match_blocks(tokens: list[Token]) -> dict[int, bool]:
     for index, token in enumerate(tokens):
         word = token.text.lower() if token.kind == "word" else ""
         previous = tokens[index - 1].text.lower() if index else ""
-        if previous in ("set", "get"):
-            continue  # a variable name, never a keyword
-        if word in ("loop", "if"):
+        if previous in NAMED:
+            continue  # a variable or function name, never a keyword
+        if word == "fn":
+            if stack:
+                opener = stack[-1][0]
+                raise AssemblyError(
+                    "functions cannot be defined inside 'loop', 'if' or another function",
+                    line=token.line,
+                    col=token.col,
+                    hint=f"close the open '{opener}' first, or move the function out",
+                )
+            stack.append((word, index))
+        elif word == "ret":
+            if not stack or stack[-1][0] != "fn":
+                raise _nesting_error(token, "fn", tokens, stack)
+            stack.pop()
+        elif word in ("loop", "if"):
             stack.append((word, index))
             has_else[index] = False
         elif word in ("end", "endif", "else"):
@@ -250,7 +300,7 @@ def _match_blocks(tokens: list[Token]) -> dict[int, bool]:
                 stack.pop()
     if stack:
         word, index = stack[-1]
-        closer = "end" if word == "loop" else "endif"
+        closer = {"loop": "end", "if": "endif", "fn": "ret"}[word]
         token = tokens[index]
         raise AssemblyError(
             f"'{word}' is never closed",
@@ -268,7 +318,7 @@ def _nesting_error(
     if stack:
         word, index = stack[-1]
         inner = tokens[index]
-        closer = "end" if word == "loop" else "endif"
+        closer = {"loop": "end", "if": "endif", "fn": "ret"}[word]
         hint = f"the '{word}' at line {inner.line} must be closed with '{closer}' first"
     else:
         hint = f"there is no open '{opener}' here"
@@ -362,6 +412,13 @@ class _Composer:
         if next(self._candidates(instruction), None) is not None:
             return [instruction]
         value = instruction.operand or 0
+        if instruction.op is not Op.PUSH:  # a function label: renumbering is the user's choice
+            raise AssemblyError(
+                f"function number {value} cannot be sung in {self.raga.title}",
+                line=instruction.line,
+                col=instruction.col,
+                hint="use fewer functions, or a symmetric raga",
+            )
         for part in range(1, value):
             pieces = [
                 replace(instruction, operand=value - part),
@@ -396,7 +453,7 @@ class _Composer:
             return None
         if not all(self._may_move(a, b) for a, b in zip(positions, positions[1:])):
             return None
-        if instruction.op is Op.PUSH:
+        if instruction.op in OPERAND_OPS:
             for digit in _base5_digits(instruction.operand or 0):
                 position = self._digit_position(digit, positions[-1])
                 if position is None:

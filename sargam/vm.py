@@ -22,13 +22,16 @@ DEFAULT_MAX_STEPS = 10_000_000
 # Python ints are unbounded, so a few repeated MULs could eat all memory; cap the size of any value.
 # 14,000 bits is ~4,200 decimal digits: under Python's int-to-str limit, so 'outn' always works.
 MAX_VALUE_BITS = 14_000
+# Deep enough for honest recursion (e.g. factorial of 1000), shallow enough to stop runaway
+# recursion with a clear message rather than exhausting memory.
+MAX_CALL_DEPTH = 10_000
 MAX_CODE_POINT = 0x10FFFF
 SURROGATES = range(0xD800, 0xE000)
 
 # How many values each op needs on the stack before it runs.
 # fmt: off
 STACK_NEEDS: dict[Op, int] = {
-    Op.NOP: 0, Op.PUSH: 0, Op.READ: 0,
+    Op.NOP: 0, Op.PUSH: 0, Op.READ: 0, Op.CALL: 0, Op.RET: 0, Op.FN: 0,
     Op.POP: 1, Op.LOOP: 1, Op.END: 1, Op.DUP: 1, Op.OUTC: 1, Op.OUTN: 1, Op.LOAD: 1,
     Op.ADD: 2, Op.SUB: 2, Op.MUL: 2, Op.DIV: 2, Op.SWAP: 2, Op.OVER: 2, Op.MOD: 2, Op.STORE: 2,
 }
@@ -45,6 +48,7 @@ class Machine:
     stack: list[int] = field(default_factory=list)
     memory: dict[int, int] = field(default_factory=dict)
     output: list[str] = field(default_factory=list)
+    calls: list[int] = field(default_factory=list)  # return addresses
     ip: int = 0
     steps: int = 0
     input_pos: int = 0
@@ -120,6 +124,20 @@ class Machine:
             stack.append(self.memory.get(stack.pop(), 0))
         elif op is Op.READ:
             stack.append(self._read_char())
+        elif op is Op.FN:
+            self.ip = ins.target + 1  # a definition is skipped; only 'call' enters it
+        elif op is Op.CALL:
+            if len(self.calls) >= MAX_CALL_DEPTH:
+                raise self._error(
+                    RuntimeLimitError,
+                    f"more than {MAX_CALL_DEPTH:,} nested calls",
+                    ins,
+                    hint="the recursion may never reach its base case",
+                )
+            self.calls.append(self.ip)
+            self.ip = ins.target + 1
+        elif op is Op.RET:
+            self.ip = self.calls.pop()
         else:  # pragma: no cover - every Op is handled above
             raise AssertionError(f"unhandled op {op}")
 

@@ -22,7 +22,7 @@ def listing(program: Program, instructions: list[Instruction]) -> str:
     depth = 0
     for instruction in instructions:
         phrase = instruction.phrase
-        if instruction.op is Op.END:
+        if instruction.op in (Op.END, Op.RET):
             depth -= 1
         moves = " ".join(f"{move:+d}" if move else "0" for move in steps(phrase, raga))
         text = "  " * depth + str(instruction)
@@ -30,7 +30,7 @@ def listing(program: Program, instructions: list[Instruction]) -> str:
         rows.append(
             (f"{phrase.line}:{phrase.col}", notes, moves, text, _comment(instruction, raga))
         )
-        if instruction.op is Op.LOOP:
+        if instruction.op in (Op.LOOP, Op.FN):
             depth += 1
     title = f"{raga.title} ({raga.tokens()}), {len(instructions)} phrases"
     return title + "\n\n" + _table(rows)
@@ -46,6 +46,10 @@ def _comment(instruction: Instruction, raga: Raga) -> str:
         return f"# {note}"
     if instruction.op is Op.LOOP:
         return "# while top != 0"
+    if instruction.op is Op.FN:
+        return f"# function {instruction.operand} (skipped until called)"
+    if instruction.op is Op.CALL:
+        return f"# run function {instruction.operand}, then come back"
     if instruction.op is Op.NOP:
         return "# a single note: a rest for the machine"
     return ""

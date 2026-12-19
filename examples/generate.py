@@ -22,6 +22,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "fizzbuzz": ("yaman",),
     "fibonacci": ("bhairav",),
     "cat": ("bhupali",),
+    "factorial": ("khamaj",),
     "bf_hello": ("bhairav",),  # from bf_hello.bf: Brainfuck translated into a raga
 }
 

@@ -1,0 +1,17 @@
+# Factorials 1! .. 15!, by recursion: a function that calls itself.
+# fact: n -> n!  (n >= 1)
+fn fact
+  dup push 1 sub          # n, n-1
+  dup if                  # n-1 != 0: recurse
+    call fact mul         # n * (n-1)!
+    push 0                # same shape as the base case: result, 0
+  endif
+  pop
+ret
+
+push 1                    # i
+push 1 loop pop           # while: the condition sits on top of i
+  dup call fact outn print "\n"
+  push 1 add
+  dup push 16 swap sub    # 16 - i: zero after 15
+end pop pop

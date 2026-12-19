@@ -36,14 +36,19 @@ def disassemble(instructions: list[Instruction]) -> str:
             i += 2 * len(text_run)
             continue
         ins = asm[i]
-        if ins.op is Op.END:
+        if ins.op in (Op.END, Op.RET):
             depth -= 1
-        mnemonic = ins.op.value if ins.operand is None else f"{ins.op.value} {ins.operand}"
-        lines.append("  " * depth + mnemonic)
-        if ins.op is Op.LOOP:
+        lines.append("  " * depth + _mnemonic(ins))
+        if ins.op in (Op.LOOP, Op.FN):
             depth += 1
         i += 1
     return "\n".join(lines) + "\n" if lines else ""
+
+
+def _mnemonic(ins: AsmInstruction) -> str:
+    if ins.op in (Op.FN, Op.CALL):
+        return f"{ins.op.value} f{ins.operand}"  # .sasm names functions; f0, f1, ... by number
+    return ins.op.value if ins.operand is None else f"{ins.op.value} {ins.operand}"
 
 
 def _printable_run(asm: list[AsmInstruction], start: int) -> str:

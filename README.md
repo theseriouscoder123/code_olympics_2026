@@ -183,6 +183,10 @@ If the first two notes are the same, the *second* step picks:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Instruction | `dup` | `swap` | `over` | `mod` | `outc` | `outn` | `store` | `load` | `read` |
 
+If the first *three* notes are the same (a sustained note), the third step picks a function instruction:
++1 `call n`, −1 `ret`, +2 `fn n`. A function is `fn n` … `ret`; arguments and results travel on the stack,
+and recursion works (`examples/factorial.sasm` computes 1! to 15! recursively, in Raag Khamaj).
+
 A one-note phrase is `nop`. `push` reads the notes after its first two as **base-5 digits** (a note's digit
 is its scale degree, so every raga can spell 0–4): `S R G D G` = push, digits G D G = 2 4 2 = 72 = `'H'`.
 `loop` … `end` repeat while the top of the stack is non-zero.
@@ -194,12 +198,12 @@ same instruction (`outc`): up three degrees after a repeat, and the same program
 
 ```console
 $ sargam explain examples/countdown_malkauns.sargam
-Raag Malkauns (S g m d n), 28 phrases
+Raag Malkauns (S g m d n), 29 phrases
 
 where  notes        steps        instruction
------  -----------  -----------  --------------------------------------
-5:1    S g m S      +1 +1 -2     push 10    # base-5 digits 2 0
-6:1    S n          +4           loop    # while top != 0
+-----  -----------  -----------  -----------  ---------------------------------------
+5:1    S g m S      +1 +1 -2     push 10      # base-5 digits 2 0
+6:1    S n          +4           loop         # while top != 0
 7:1    d d n        0 +1           dup
 8:1    n n g        0 -3           outn
 ```
@@ -226,8 +230,8 @@ end
 sargam compose examples/fizzbuzz.sasm --raag malkauns -o fizzbuzz_malkauns.sargam
 ```
 
-Macros: `print "text"`, `push -7`, `push 'A'`, `neg`, `not`, `eq`, named variables `set x` / `get x`, and
-`if … else … endif`. They all expand to plain instructions (see [docs/SPEC.md §8](docs/SPEC.md)).
+Macros: `print "text"`, `push -7`, `push 'A'`, `neg`, `not`, `eq`, named variables `set x` / `get x`,
+`if … else … endif`, and named functions `fn name … ret` / `call name`. They all expand to plain instructions (see [docs/SPEC.md §8](docs/SPEC.md)).
 
 An instruction only fixes the *shape* of a phrase (its steps), so the composer chooses where each phrase
 starts. It picks the start closest to where the previous phrase ended and prefers the middle octave, so the
