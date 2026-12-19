@@ -218,10 +218,11 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
 - **Articulation gap:** every note ends with a 25 ms near-silence, so repeated notes (`S S P`) stay distinguishable.
 - Phrase boundary `,` = 0.20 s rest (≥ 4× articulation gap, so the two never get confused).
 - Deterministic output (no randomness, or fixed seed).
+- `--meend`: notes 1–4 semitones apart within a phrase are joined by glides, with no gap (decision 29).
 
 ### 7.2 Transcription (`sargam listen`)
 
-0. (With a `taal`, see decision 27 for timing and recognition.)
+0. (With a `taal`, see decision 27 for timing and recognition; for legato, decision 29.)
 1. Read WAV: mono or stereo, 8/16/24/32-bit PCM, 8–192 kHz (tested at 16, 22.05, 44.1 and 48 kHz). All frame
    sizes are in seconds, so no resampling is needed.
 2. Take the left channel (or the only channel).
@@ -229,8 +230,10 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
    sounding when it rises 30% of the way from the local background (minimum loudness over 2.2 s, longer than
    any note; capped at half a note's level) to a typical note's level. Sounding runs shorter than 30 ms, or
    that never reach 50% of the way (a drone pluck swelling), are ignored. Inside a sounding run, a rise of
-   ≥ 4 dB within 12 ms is a new note's attack (reverberation fills articulation gaps, but the direct sound
-   still arrives first). A silence of ≥ 110 ms separates phrases; a shorter one or an attack separates notes.
+   ≥ 4 dB within 30 ms (on a 20 ms loudness) is a new note's attack (reverberation fills articulation gaps,
+   but the direct sound still arrives first); see decision 28 for when it splits. A silence of ≥ 110 ms
+   separates phrases; a shorter one or an attack separates notes. Stretches longer than a beat are then
+   split by the beat (decision 29: legato).
 4. **Pitch**, two methods:
    - *Silent gaps* (median background ≤ 1% of a note's level: a clean stereo melody channel): YIN (threshold
      0.15, 55–2100 Hz, parabolic interpolation) on frames from the middle 60% of each note; the median.
@@ -544,3 +547,13 @@ Recorded here as they are made; they override anything above that disagrees.
     below the note's median level; otherwise (a low note beating against a drone partial swells the
     same way) it splits the note only if the pitch changes across it. Mono stress 52/52, rooms with
     RT60 up to 0.8 s 9/9, taal stress (5 taals × stereo/mono/room, tonics C3–B4, tempos 0.1–1.0) 66/66.
+29. **Meend** (`play --meend`, `verify --meend`): within a phrase, consecutive notes 1–4 semitones apart
+    are joined in one breath; the pitch moves along a raised cosine over the first 35% of the arriving
+    note, with phase accumulated from the frequency so the tone is continuous. Repeated notes and leaps
+    over 4 semitones are articulated as usual; the prelude is never glided, and a one-note group is
+    rendered exactly as without meend. The transcriber always (no flag) splits legato stretches: from the
+    prelude it takes the beat and the median sounding part of a beat; a stretch's span (to the next
+    stretch's start, or its end plus the silent part) divided by the beat, rounded, is its note count.
+    Each piece is measured after skipping 30% of a beat (the glide), keeping at least half a beat; equal
+    neighbouring pitches are merged back. Stress: 40/40 (6 examples × stereo/mono/room, Sa C3 and B4 at
+    tempos 0.1–1.0, every raga's full scale).

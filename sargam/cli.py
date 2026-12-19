@@ -142,6 +142,9 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+MEEND_HELP = "sing legato: glide between close notes, with no gap between them"
+
+
 def cmd_play(args: argparse.Namespace) -> int:
     program = parse(read_source(args.file))
     decode(program)  # refuse to perform a program with besur notes or broken loops
@@ -151,7 +154,7 @@ def cmd_play(args: argparse.Namespace) -> int:
     if args.tempo:
         header = replace(header, tempo=parse_tempo(args.tempo))
     program = replace(program, header=header)
-    samples, rate = render(program)
+    samples, rate = render(program, meend=args.meend)
     output = args.output or Path(args.file).with_suffix(".wav").name
     write_wav(output, samples, rate)
     print(
@@ -196,9 +199,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
     input_text = read_source(args.input) if args.input else ""
     room = _room(args) if args.air else None
     keep = Path(args.keep) if args.keep else None
-    result = verify(text, input_text=input_text, keep=keep, room=room)
+    result = verify(text, input_text=input_text, keep=keep, room=room, meend=args.meend)
     phrases = len(parse(result.original).phrases)
-    where = " through a simulated room" if room else ""
+    where = (", legato with meend," if args.meend else "") + (
+        " through a simulated room" if room else ""
+    )
     print(f"played {args.file}{where}: {result.seconds:.1f} s of audio, {phrases} phrases")
     if text.replace("\r\n", "\n") != result.original:
         print("  (compared with its canonical form; 'sargam fmt -w' makes the file canonical)")
@@ -437,6 +442,7 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("-o", "--output", metavar="WAV", help="output file (default: <name>.wav)")
     play.add_argument("--sa", metavar="NOTE", help="override the tonic, e.g. D4")
     play.add_argument("--tempo", metavar="SEC", help="override seconds per note")
+    play.add_argument("--meend", action="store_true", help=MEEND_HELP)
 
     listen = command(
         "listen", cmd_listen, "recover a program from a recording", "a .wav made by 'sargam play'"
@@ -450,6 +456,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
     verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
+    verify_cmd.add_argument("--meend", action="store_true", help=MEEND_HELP)
     verify_cmd.add_argument(
         "--air", action="store_true", help="send the audio through a simulated room first"
     )

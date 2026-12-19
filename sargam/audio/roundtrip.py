@@ -54,15 +54,17 @@ def verify(
     max_steps: int = 1_000_000,
     keep: Path | None = None,
     room: Room | None = None,
+    meend: bool = False,
 ) -> RoundTrip:
     """Play, listen and compare. Raises SargamError if the original itself is invalid.
 
-    With a `room`, the audio first travels through the simulated room (speakers, air, microphone).
+    With a `room`, the audio first travels through the simulated room (speakers, air, microphone);
+    with `meend`, it is played legato, close notes joined by glides.
     """
     program = parse(text)
     instructions = decode(program)  # an invalid program is reported before any audio is made
     original = canonical(program)
-    samples, rate = render(program)
+    samples, rate = render(program, meend=meend)
     if room is not None:
         samples = over_the_air(samples, rate, room)
     with tempfile.TemporaryDirectory() as folder:

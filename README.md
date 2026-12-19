@@ -434,6 +434,26 @@ Reverberation fills the short gaps between notes, so the transcriber also splits
 direct sound reaches the microphone before the echoes. To try a real room, play a WAV aloud and record it with
 any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
 
+### Meend: gliding between notes
+
+A singer does not jump from note to note: close notes are joined by a *meend*, a glide through the pitches
+between them. `sargam play --meend` performs a program that way. Within a phrase, notes up to four
+semitones apart are sung in one breath, each reached by a smooth glide; a repeated note or a wider leap is
+articulated as before. The program, its timing and its rests are unchanged.
+
+That takes away the transcriber's easiest clue: there is no gap and no attack between joined notes, only
+a continuous slide. `listen` needs no flag for it. The prelude, which is always played plainly, tells it
+how long a beat is and how much of a beat sounds in this recording. A stretch that sounds for *n* beats is
+cut into *n* pieces; each piece's pitch is measured after its glide, and neighbouring pieces with the same
+pitch are joined again. So the round trip stays byte-exact, in stereo, in mono and through a room:
+
+```console
+$ sargam verify examples/hello_malkauns.sargam --meend --air
+played examples/hello_malkauns.sargam, legato with meend, through a simulated room: 30.9 s of audio, 29 phrases
+PASS  listen recovered the source byte for byte
+PASS  both run to the same output (14 characters)
+```
+
 ### Taal: rhythm, and a tabla that `listen` can hear
 
 A raga is half the story; the other half is *taal*, the rhythmic cycle. A program may name one in its header
@@ -505,9 +525,9 @@ It is slower than a 1960s modem: one to two seconds of melody per byte.
 | `sargam run FILE [--input F] [--max-steps N]` | run a program (stdin is read only if the program reads input) |
 | `sargam check FILE` | report every notation, grammar, structure and stack problem (without running) |
 | `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
-| `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
+| `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S] [--meend]` | render as music (`--meend`: legato, with glides) |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
-| `sargam verify FILE [--input F] [--keep F.wav] [--air]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
+| `sargam verify FILE [--input F] [--keep F.wav] [--air] [--meend]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
 | `sargam air F.wav -o G.wav [--noise DB] [--reverb SEC]` | what a microphone in a room would record from F.wav |
 | `sargam seal FILE [-w] [-o F]` | append a tihai: a checksum played three times, checked by `listen` and `check` |
 | `sargam encode FILE --raag R [-o F]` | any file as a sealed raga that prints its bytes |
@@ -554,11 +574,12 @@ huge numbers, infinite loops). `make test-all` adds the slower audio robustness 
 
 - **Ragas are simplified.** Real ragas also have characteristic phrases (*pakad*), emphasised notes and
   ornaments (*meend*, *gamak*). Sargam models the note set, direction rules, forbidden moves and leap
-  limits only.
-- **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices glide between
-  notes and drift in pitch.
-- **Rooms have limits.** Strong reverberation (RT60 around 0.8 s with the microphone far from the speaker)
-  or noise near 10 dB SNR breaks the round trip; it then fails with an error or a visibly different source.
+  limits only. Meend (gliding) is performed and understood; gamak (oscillation) is not.
+- **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices drift in
+  pitch and do not keep an exact beat, which `listen` relies on to separate notes joined by a glide.
+- **Rooms have limits.** Rooms with RT60 up to 0.8 s pass, but a microphone far from the speaker (half or
+  more of what it hears is echo) or noise near 10 dB SNR breaks the round trip; it then fails with an
+  error or a visibly different source.
 - **Programs are long as music.** Each instruction is a phrase, so Hello World is about 30 seconds.
 
 ## Prior art

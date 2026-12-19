@@ -10,6 +10,8 @@ The recording is laid out so that it can be read back exactly (see transcribe.py
   needs no flags.
 * **Articulation gaps.** Each note ends with a short silence, so repeated notes (`S S P`) stay
   separate. A phrase boundary is a much longer rest, so the two can never be confused.
+* **Meend.** `play --meend` joins close notes with glides, as a voice does; there is then no gap
+  between them, and the transcriber separates them by the beat (see transcribe.py).
 * **Taal.** A program with a taal is played on its grid (each note and rest a whole number of
   matras, the body starting on sam), and a tabla plays the theka beside the drone (see tabla.py).
 
@@ -40,6 +42,9 @@ DRONE_PEAK = 0.15
 ATTACK = 0.008
 RELEASE = 0.012
 
+MEEND_SEMITONES = 4  # glide between notes at most this far apart; larger leaps are articulated
+MEEND_SHARE = 0.35  # the glide takes this share of the note it arrives at
+
 # Harmonium-like timbre: a strong fundamental (keeps pitch detection unambiguous), reedy partials.
 HARMONICS = (1.0, 0.55, 0.35, 0.22, 0.14, 0.08)
 
@@ -49,8 +54,14 @@ def prelude_positions(program: Program) -> list[tuple[int, int]]:
     return list(program.header.raga.prelude)
 
 
-def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray, int]:
-    """Program -> (int16 samples shaped (n, 2), sample rate)."""
+def render(
+    program: Program, sample_rate: int = SAMPLE_RATE, meend: bool = False
+) -> tuple[np.ndarray, int]:
+    """Program -> (int16 samples shaped (n, 2), sample rate).
+
+    With `meend`, close notes within a phrase are joined by glides, as a singer would join them.
+    The prelude is always played plainly: it is the announcement the transcriber calibrates on.
+    """
     header = program.header
     sa_midi = parse_note_name(header.sa)
     assert sa_midi is not None  # the lexer only accepts valid tonics
@@ -68,7 +79,8 @@ def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray
         rest_matras(header.tempo) * note_len if header.taal else _samples(PHRASE_REST, sample_rate)
     )
     for phrase in program.phrases:
-        pieces += [_note(sa_midi, n.pc, n.octave, note_len, sample_rate) for n in phrase.notes]
+        notes = [(note.pc, note.octave) for note in phrase.notes]
+        pieces += _phrase_audio(sa_midi, notes, note_len, sample_rate, meend)
         pieces.append(np.zeros(rest))
     pieces.append(_silence(TAIL, sample_rate))
 
@@ -83,6 +95,63 @@ def render(program: Program, sample_rate: int = SAMPLE_RATE) -> tuple[np.ndarray
         )
     stereo = np.stack([melody, accompaniment], axis=1)
     return np.round(np.clip(stereo, -1.0, 1.0) * 32767).astype(np.int16), sample_rate
+
+
+def _phrase_audio(
+    sa_midi: int, notes: list[tuple[int, int]], note_len: int, sample_rate: int, meend: bool
+) -> list[np.ndarray]:
+    """A phrase's notes. With meend, close notes are joined by a glide into one breath."""
+    if not meend:
+        return [_note(sa_midi, pc, octave, note_len, sample_rate) for pc, octave in notes]
+    pieces, group = [], [notes[0]]
+    for previous, note in zip(notes, notes[1:]):
+        if _glides(previous, note):
+            group.append(note)
+        else:
+            pieces.append(_breath(sa_midi, group, note_len, sample_rate))
+            group = [note]
+    pieces.append(_breath(sa_midi, group, note_len, sample_rate))
+    return pieces
+
+
+def _breath(sa_midi: int, group: list[tuple[int, int]], note_len: int, rate: int) -> np.ndarray:
+    """One note alone is played as usual; several are joined with glides."""
+    if len(group) == 1:
+        return _note(sa_midi, *group[0], note_len, rate)
+    return _legato(sa_midi, group, note_len, rate)
+
+
+def _glides(previous: tuple[int, int], note: tuple[int, int]) -> bool:
+    distance = abs((note[1] - previous[1]) * 12 + note[0] - previous[0])
+    return 0 < distance <= MEEND_SEMITONES  # a repeated note is sung again, not slid into
+
+
+def _legato(
+    sa_midi: int, group: list[tuple[int, int]], note_len: int, sample_rate: int
+) -> np.ndarray:
+    """Notes sung in one breath: each after the first is reached by a glide (a meend).
+
+    The pitch moves along a raised cosine (slow, fast, slow, as a voice does) over the first
+    MEEND_SHARE of the note it arrives at. The phase is the running sum of the frequency, so the
+    tone never jumps; the whole group ends with the usual articulation gap.
+    """
+    midis = [sa_midi + 12 * octave + pc for pc, octave in group]
+    pitch = np.repeat(np.array(midis, dtype=float), note_len)
+    glide = int(MEEND_SHARE * note_len)
+    shape = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, glide))
+    for index in range(1, len(midis)):
+        start = index * note_len
+        pitch[start : start + glide] = midis[index - 1] + (midis[index] - midis[index - 1]) * shape
+    gap = int(round(ARTICULATION_GAP * sample_rate))
+    sounding = len(pitch) - gap
+    freq = 440.0 * 2 ** ((pitch[:sounding] - 69) / 12)
+    phase = 2 * np.pi * np.cumsum(freq) / sample_rate
+    tone = np.zeros(sounding)
+    for number, amplitude in enumerate(HARMONICS, start=1):
+        audible = freq * number < sample_rate * 0.45  # skip partials that would alias
+        tone += amplitude * np.sin(number * phase) * audible
+    tone /= sum(HARMONICS)
+    return np.concatenate([tone * _envelope(sounding, sample_rate), np.zeros(gap)])
 
 
 def _samples(seconds: float, sample_rate: int) -> int:

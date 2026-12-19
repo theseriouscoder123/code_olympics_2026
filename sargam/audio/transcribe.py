@@ -50,6 +50,8 @@ ONSET_DB = 4.0
 ONSET_SPAN = 0.03  # an attack, blurred by the smoothing window and by echoes
 ONSET_DIP_DB = 3.5  # ... and the level just before it must be at least this far below the note's
 ONSET_WINDOW = 0.02  # longer than one period of the lowest note (65 Hz = 15 ms)
+# Notes joined by a glide (meend) are separated by the beat, as measured on the prelude.
+GLIDE_SKIP = 0.3  # share of a beat to skip at the start of a note reached by a glide
 BACKGROUND_WINDOW = 2.2  # longer than the longest note (tempo <= 2 s), so it always spans a gap
 # Gaps quieter than this (relative to the notes) count as silence: the melody is alone.
 ACCOMPANIED = 0.01
@@ -157,7 +159,67 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
         previous_end = end_s
     if current:
         phrases.append(current)
-    return phrases
+    return _split_legato(phrases, measure, rate) if phrases else phrases
+
+
+def _split_legato(
+    phrases: list[list[Segment]], measure: Callable[[int, int, float], float], rate: int
+) -> list[list[Segment]]:
+    """Separate notes sung in one breath: joined by a meend, they sound as one long stretch.
+
+    No gap and no attack separates them, but every note still lasts one beat, and the prelude
+    (always played plainly) says how long a beat is, and how much of it sounds in this recording
+    (echoes lengthen notes; quiet tails shorten them). So a stretch that sounds for n beats is cut
+    into n pieces, each measured after its glide. Neighbouring pieces with the same pitch are
+    joined again: a single note held long by an echo stays one note.
+    """
+    prelude = phrases[0]
+    if len(prelude) < 2:
+        return phrases
+    beat = (prelude[-1].start - prelude[0].start) / (len(prelude) - 1)
+    silent = beat - float(np.median([note.end - note.start for note in prelude[:-1]]))
+    result = [prelude]
+    for phrase in phrases[1:]:
+        notes: list[Segment] = []
+        for index, segment in enumerate(phrase):
+            # Up to the next stretch's start if there is one: that is exact, whatever the echo.
+            if index + 1 < len(phrase):
+                span = phrase[index + 1].start - segment.start
+            else:
+                span = segment.end - segment.start + silent
+            count = max(1, int(round(span / beat)))
+            notes += _legato_notes(segment, count, beat, measure, rate)
+        result.append(notes)
+    return result
+
+
+def _legato_notes(
+    segment: Segment,
+    count: int,
+    beat: float,
+    measure: Callable[[int, int, float], float],
+    rate: int,
+) -> list[Segment]:
+    if count < 2:
+        return [segment]
+    notes: list[Segment] = []
+    for index in range(count):
+        start = segment.start + index * beat
+        end = segment.end if index == count - 1 else start + beat
+        # Skip the glide, but keep at least half a beat to measure: the last note of a stretch
+        # can sound for less than a beat when its release is quick.
+        skip = min(GLIDE_SKIP * beat, max(0.0, end - start - beat / 2)) if index else 0.0
+        try:
+            midi = measure(int((start + skip) * rate), int(end * rate), start)
+        except AudioError:
+            if not notes:
+                raise
+            midi = notes[-1].midi  # nothing clear to hear: the echo of the note before
+        if notes and abs(midi - notes[-1].midi) < 0.5:
+            notes[-1] = Segment(notes[-1].start, end, notes[-1].midi)
+        else:
+            notes.append(Segment(start, end, midi))
+    return notes
 
 
 def _same_note(previous: Segment, segment: Segment, previous_end: float | None) -> bool:
