@@ -67,6 +67,21 @@ sargam bf examples/bf_hello.bf --raag yaman -o bf.sargam && sargam run bf.sargam
 
 ---
 
+### Or in your browser
+
+`docs/playground/` runs the whole package in the browser with [Pyodide](https://pyodide.org)
+(CPython compiled to WebAssembly): write a program, check, run and explain it, play it, listen to the
+audio back into source, draw its score, or record it through the microphone from another device.
+Nothing is reimplemented in JavaScript; the page calls `sargam/web.py`.
+
+```bash
+make playground                                    # rebuild the bundle the page loads
+python -m http.server -d docs/playground 8000      # then open http://localhost:8000
+```
+
+It needs an internet connection the first time, to fetch Pyodide and numpy (about 10 MB) from a
+CDN. Published with GitHub Pages from `docs/`, it runs at `/playground/`.
+
 ## Sargam in two minutes
 
 ### Notes (*swaras*)
@@ -676,13 +691,14 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 ```text
 sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish, analysis, quine, tihai,
                encode, taal, explain, debug, score, midi, performance (timeline), formatter, suggest,
-               cli; ragas.py + ragas.toml (the ragas, as data)
+               web (the playground's API), cli; ragas.py + ragas.toml (the ragas, as data)
 sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), spectral (pitch under a drone), channel (the room),
                tabla, rhythm (hearing the taal), roundtrip (verify), wavfile
-tools/         robustness.py (writes docs/ROBUSTNESS.md)
+tools/         robustness.py (writes docs/ROBUSTNESS.md), build_playground.py (the page's bundle)
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
 tests/         pytest suite
-docs/          SPEC.md (language reference), ROBUSTNESS.md (measured limits), PLAN.md, CONTEXT.md
+docs/          SPEC.md (language reference), ROBUSTNESS.md (measured limits), playground/ (the
+               browser version), PLAN.md, CONTEXT.md
 ```
 
 ## License

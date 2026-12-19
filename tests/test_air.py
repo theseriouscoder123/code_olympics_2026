@@ -34,7 +34,11 @@ def test_clock_drift_stretches_time():
 
 @pytest.mark.parametrize(
     "example",
-    ["hello_bhupali", pytest.param("hello_khamaj", marks=pytest.mark.slow), "countdown_malkauns"],
+    [
+        "hello_bhupali",
+        pytest.param("hello_khamaj", marks=pytest.mark.slow),
+        pytest.param("countdown_malkauns", marks=pytest.mark.slow),
+    ],
 )
 def test_round_trip_through_a_quiet_room(example):
     text = (EXAMPLES_DIR / f"{example}.sargam").read_text(encoding="utf-8")

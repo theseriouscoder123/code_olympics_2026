@@ -1,7 +1,7 @@
 # Sargam developer commands. PYTHON can be overridden: make test PYTHON=python
 PYTHON ?= python3
 
-.PHONY: install test test-all roundtrip examples robustness
+.PHONY: install test test-all roundtrip examples robustness playground
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -23,3 +23,7 @@ examples:
 # Measure where the audio round trip breaks; rewrites docs/ROBUSTNESS.md (about ten minutes).
 robustness:
 	$(PYTHON) tools/robustness.py
+
+# Rebuild the package bundle the browser playground loads (tests fail if it is out of date).
+playground:
+	$(PYTHON) tools/build_playground.py

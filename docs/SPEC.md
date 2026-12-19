@@ -592,3 +592,11 @@ Recorded here as they are made; they override anything above that disagrees.
     Measured: 72/72 (6 examples × stereo/mono/room × 4 seeds); Sa C3/B4 × tempo 0.1/0.4/1.0 × 2 seeds
     × stereo/mono 22/24 (the two failures: B4, 1 s per note, mono, notes judged ~0.45 semitone off).
     With 0.1 semitone intonation the extremes drop to about 20/24: the model is a careful singer.
+35. **Browser playground** (`docs/playground/`, `sargam/web.py`): Pyodide 0.26.4 (pinned, from jsDelivr)
+    with numpy, Python 3.12. The package and seven examples are zipped by `tools/build_playground.py`
+    (sorted, fixed timestamps, LF line endings: reproducible) because GitHub Pages serving `docs/`
+    cannot reach `sargam/`; `tests/test_playground.py` fails if the zip is stale. `web.py` returns
+    `Result(ok, output, messages)` for every command, with errors formatted exactly as the CLI prints
+    them; `check` and `score` in the CLI call the same functions. The microphone path records raw
+    floats (echo cancellation, noise suppression and gain control off: they would remove or reshape the
+    very sound being listened to) and passes them to `web.listen_samples`.

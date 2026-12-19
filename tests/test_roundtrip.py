@@ -18,7 +18,7 @@ from sargam.vm import run
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
 
-EXAMPLES = example_files(slow_above=150)  # longer than about two minutes of music: slow tests
+EXAMPLES = example_files(slow_above=60)  # longer than about a minute of music: make roundtrip
 
 
 def round_trip(

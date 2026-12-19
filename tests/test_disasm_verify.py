@@ -15,7 +15,7 @@ from sargam.ragas import RAGAS, get_raga
 from sargam.vm import run
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
-EXAMPLES = example_files(slow_above=1000)  # recomposing in every raga takes a while
+EXAMPLES = example_files(slow_above=400)  # recomposing in every raga takes a while
 
 
 def expected_output(path: Path) -> tuple[str, str]:

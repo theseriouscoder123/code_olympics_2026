@@ -17,7 +17,7 @@ YAMAN = (EXAMPLES_DIR / "hello_yaman.sargam").read_text(encoding="utf-8")
 
 
 def test_a_seed_fixes_the_performance():
-    program = parse(YAMAN)
+    program = parse("raag yaman\n---\nS R G P ,\nP M G R S ,\n")
     first, _ = render(program, human=3)
     again, _ = render(program, human=3)
     other, _ = render(program, human=4)
@@ -61,7 +61,7 @@ def test_tuning_still_rejects_a_note_between_two_notes():
             tuning.note(segment)
 
 
-@pytest.mark.parametrize("seed", [0, 1])
+@pytest.mark.parametrize("seed", [0, pytest.param(1, marks=pytest.mark.slow)])
 def test_human_performances_round_trip(seed):
     result = verify(YAMAN, human=seed)
     assert result.identical, result.first_difference()

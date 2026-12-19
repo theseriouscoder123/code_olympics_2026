@@ -133,7 +133,7 @@ def _random_bf(rng: random.Random, length: int) -> str:
 
 @pytest.mark.parametrize(
     "seed",
-    [seed if seed < 40 else pytest.param(seed, marks=pytest.mark.slow) for seed in range(80)],
+    [seed if seed < 20 else pytest.param(seed, marks=pytest.mark.slow) for seed in range(80)],
 )
 def test_differential_against_reference_interpreter(seed):
     rng = random.Random(seed)

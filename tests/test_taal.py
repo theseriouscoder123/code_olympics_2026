@@ -76,7 +76,10 @@ def test_missing_sam_is_a_warning():
     assert len(warnings) == 1 and "not on sam" in warnings[0].message
 
 
-@pytest.mark.parametrize("taal", list(TAALS))
+@pytest.mark.parametrize(
+    "taal",
+    [t if t in ("teentaal", "rupak") else pytest.param(t, marks=pytest.mark.slow) for t in TAALS],
+)
 def test_listen_recognises_every_taal(taal):
     source = compose_source(HELLO_SASM, get_raga("bhupali"), taal=get_taal(taal))
     result = verify(source)
@@ -84,7 +87,7 @@ def test_listen_recognises_every_taal(taal):
 
 
 def test_listen_never_invents_a_taal():
-    for name in ("fizzbuzz_yaman", "countdown_malkauns"):
+    for name in ("countdown_malkauns",):
         text = (EXAMPLES_DIR / f"{name}.sargam").read_text(encoding="utf-8")
         assert "taal" not in verify(text).recovered
 

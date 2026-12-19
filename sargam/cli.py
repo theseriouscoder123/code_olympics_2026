@@ -20,13 +20,13 @@ from sargam.assembler import compose_source
 from sargam.audio.channel import Room, over_the_air
 from sargam.audio.roundtrip import verify
 from sargam.audio.synth import SAMPLE_RATE, render
-from sargam.audio.transcribe import detect_phrases, transcribe_text
+from sargam.audio.transcribe import transcribe_text
 from sargam.audio.wavfile import read_wav, write_wav
 from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
-from sargam.decoder import Instruction, Op, decode, diagnose
+from sargam.decoder import Instruction, Op, decode
 from sargam.disasm import convert, disassemble
-from sargam.errors import AssemblyError, SargamError, SargamRuntimeError, SargamWarning
+from sargam.errors import AssemblyError, AudioError, SargamError
 from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
@@ -34,12 +34,12 @@ from sargam.pitch import DEFAULT_SA
 from sargam.encode import decode_program, encode_bytes
 from sargam.quine import make_quine
 from sargam.ragas import RAGAS, get_raga, register_file
+from sargam import web
 from sargam.debug import Debugger
 from sargam.midi import to_midi
-from sargam.score import Recording, score_html
 from sargam.taal import TAALS, get_taal
 from sargam.tihai import read_seal, seal
-from sargam.vm import DEFAULT_MAX_STEPS, Machine, run
+from sargam.vm import DEFAULT_MAX_STEPS, Machine
 
 SOURCE = "a .sargam source file"
 
@@ -106,32 +106,12 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    text = read_source(args.file)
-    problems = diagnose(text)
-    for problem in problems:
-        print(problem.render(text, args.file) + "\n", file=sys.stderr)
-    errors = [p for p in problems if not isinstance(p, SargamWarning)]
-    warnings = len(problems) - len(errors)
-    if errors:
-        summary = _count(len(errors), "problem") + " found"
-        print(
-            summary + (f" (and {_count(warnings, 'warning')})" if warnings else ""), file=sys.stderr
-        )
-        return 1
-    program = parse(text)
-    note = f", {_count(warnings, 'warning')}" if warnings else ""
-    print(
-        f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes{note}"
-    )
-    found = read_seal(program)
-    if found is not None:
-        print(found.describe())
-        return 0 if found.intact else 1
-    return 0
-
-
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}{'s' if number != 1 else ''}"
+    result = web.check(read_source(args.file), args.file)
+    if result.messages:
+        print(result.messages + "\n", file=sys.stderr)
+    if result.output:
+        print(result.output)
+    return 0 if result.ok else 1
 
 
 def cmd_explain(args: argparse.Namespace) -> int:
@@ -145,7 +125,6 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
-SCORE_MAX_STEPS = 200_000  # enough for every example; a score is drawn whether or not it ends
 HUMAN_HELP = "sung by a simulated imperfect person: timing, tuning drift, vibrato (seeded)"
 MEEND_HELP = "sing legato: glide between close notes, with no gap between them"
 
@@ -228,22 +207,18 @@ def cmd_debug(args: argparse.Namespace) -> int:
 
 
 def cmd_score(args: argparse.Namespace) -> int:
-    program = parse(read_source(args.file))
-    instructions = decode(program)
-    printed = None
-    if not any(instruction.op is Op.READ for instruction in instructions):
-        try:
-            printed = run(instructions, max_steps=SCORE_MAX_STEPS)
-        except SargamError:
-            printed = None  # a program that fails or runs long is drawn without its output
-    recording = None
+    text = read_source(args.file)
+    wav = None
     if args.listen:
-        samples, rate = read_wav(args.listen)
-        signal = samples[:, 0]  # the channel `listen` reads
-        recording = Recording(signal, rate, detect_phrases(signal, rate))
-    page = score_html(program, instructions, Path(args.file).name, recording, printed)
+        if not Path(args.listen).is_file():
+            raise AudioError(f"cannot find file '{args.listen}'")
+        wav = Path(args.listen).read_bytes()
+    result = web.score(text, wav, Path(args.file).name)
+    if not result.ok:
+        print(result.messages, file=sys.stderr)
+        return 1
     output = args.output or Path(args.file).with_suffix(".html").name
-    write_text(output, page)
+    write_text(output, result.output)
     print(f"wrote {output}: open it in a browser", file=sys.stderr)
     return 0
 
