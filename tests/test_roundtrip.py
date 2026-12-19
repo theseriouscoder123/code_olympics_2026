@@ -110,15 +110,35 @@ def test_mono_melody_only_export(tmp_path):
     assert round_trip(text, tmp_path, transform=lambda samples: samples[:, 0].copy()) == text
 
 
-@pytest.mark.slow
-def test_mono_mixdown_with_drone_fails_cleanly(tmp_path):
-    # Known limitation: mixed into one channel, the drone's lower Sa makes the melody's Sa read an
-    # octave low. That is why the drone has its own channel. It must fail loudly, never silently.
-    def mono(samples: np.ndarray) -> np.ndarray:
-        return (samples.astype(np.int32).sum(axis=1) // 2).astype(np.int16)
+def _mono(samples: np.ndarray) -> np.ndarray:
+    return (samples.astype(np.int32).sum(axis=1) // 2).astype(np.int16)
 
-    with pytest.raises(AudioError):
-        round_trip(HELLO.read_text(encoding="utf-8"), tmp_path, transform=mono)
+
+def test_mono_mixdown_with_drone(tmp_path):
+    # Melody and drone in one channel: the transcriber subtracts the drone it hears between phrases.
+    text = HELLO.read_text(encoding="utf-8")
+    assert round_trip(text, tmp_path, transform=_mono) == text
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("sa", ["C3", "F#3", "B4"])
+def test_mono_every_note_at_extreme_tonics(sa, tmp_path):
+    from sargam.ragas import RAGAS
+
+    for raga in RAGAS.values():
+        positions = range(raga.lowest_position(), raga.highest_position() + 1)
+        notes = [raga.note_at(p) for p in positions]
+        text = render_source(
+            raga.name, sa, 0.2, [notes[i : i + 4] for i in range(0, len(notes), 4)]
+        )
+        assert round_trip(text, tmp_path, transform=_mono) == text, raga.name
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("sa, tempo", [("C3", 0.1), ("B4", 0.1), ("C3", 1.0), ("B4", 0.4)])
+def test_mono_tempo_and_tonic(sa, tempo, tmp_path):
+    text = with_header(HELLO.read_text(encoding="utf-8"), sa, tempo)
+    assert round_trip(text, tmp_path, transform=_mono) == text
 
 
 @pytest.mark.slow

@@ -209,7 +209,9 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
   cycle). Listeners hear both; the transcriber reads only the left channel, so the drone never confuses pitch
   detection. (Document this trick in the README — it is a nice design decision.)
 - Tuning: 12-tone equal temperament relative to `sa` (default C#4 = 277.18 Hz). Just intonation is a stretch.
-- **Calibration prelude:** every recording starts with the raga's aaroh from `S` to `S'`, then a 0.6 s rest — as a
+- **Drone:** tanpura on the right channel at half the melody's peak with soft (80 ms) pluck attacks: it sits
+  behind the melody, as in a concert, and never sounds like a new note (decision 25).
+- **Calibration prelude:** every recording starts with the raga's aaroh (or chalan) from `S` to `S'`, then a 0.6 s rest — as a
   performer would announce the raga. The transcriber uses it to find the tonic and identify the raga, so
   `sargam listen file.wav` needs no flags.
 - Each note: `tempo` seconds (default 0.20). Timbre: additive harmonics (harmonium-like) with short attack/release.
@@ -222,12 +224,22 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
 1. Read WAV: mono or stereo, 8/16/24/32-bit PCM, 8–192 kHz (tested at 16, 22.05, 44.1 and 48 kHz). All frame
    sizes are in seconds, so no resampling is needed.
 2. Take the left channel (or the only channel).
-3. **Segmentation:** loudness (RMS, 6 ms window, 2 ms hop). A frame is sounding when it rises 30% of the way
-   from the local background (minimum loudness over 2.2 s, longer than any note; capped at half a note's
-   level) to a typical note's level. Sounding runs shorter than 30 ms are ignored. A silence of ≥ 110 ms
-   separates phrases; a shorter one separates notes.
-4. **Pitch:** YIN (threshold 0.15, 55–2100 Hz, parabolic interpolation) on frames from the middle 60% of each
-   note; the note's pitch is the median, as a fractional MIDI number. Silent frames have no pitch.
+3. **Segmentation:** loudness (RMS, 10 ms window — 2/3 of a period of the lowest note — 2 ms hop). A frame is
+   sounding when it rises 30% of the way from the local background (minimum loudness over 2.2 s, longer than
+   any note; capped at half a note's level) to a typical note's level. Sounding runs shorter than 30 ms, or
+   that never reach 50% of the way (a drone pluck swelling), are ignored. Inside a sounding run, a rise of
+   ≥ 4 dB within 12 ms is a new note's attack (reverberation fills articulation gaps, but the direct sound
+   still arrives first). A silence of ≥ 110 ms separates phrases; a shorter one or an attack separates notes.
+4. **Pitch**, two methods:
+   - *Silent gaps* (median background ≤ 1% of a note's level: a clean stereo melody channel): YIN (threshold
+     0.15, 55–2100 Hz, parabolic interpolation) on frames from the middle 60% of each note; the median.
+   - *Accompanied* (a mono mix with the drone, a microphone recording, noise): spectral subtraction plus
+     harmonic sum (`audio/spectral.py`). The background spectrum is measured in the 4 quiet stretches
+     (≥ 60 ms) nearest the note, over the note's own length; 1.5× their maximum is subtracted from the note's
+     spectrum (Hann, zero-padded to 2^16). The fundamental is the candidate (1/10-semitone grid) whose first 8
+     harmonics, weighted 1/√h, hold most of the residual; then each harmonic's peak (log-parabolic
+     interpolation) votes for f_h / h, weighted by strength·h². Upper harmonics pin down low notes whose
+     fundamental sits beside a drone partial, and still work when a small speaker removed the fundamental.
 5. **Calibration:** the first phrase must be the prelude. Sa = average of its first note and its last note
    minus an octave (fractional, so a slightly detuned recording still works; rounded only for the `sa`
    name). The prelude's semitone pattern must equal a raga's aaroh exactly.
@@ -238,10 +250,10 @@ Example (Bhupali): 72 = 2·25 + 4·5 + 2 → digits 2 4 2 → `G D G`. Full phra
 Errors: missing/empty/non-WAV/float WAV, silence, notes too short to measure, a missing or unknown prelude,
 out-of-tune or out-of-range notes → `AudioError` with a clear message (never a traceback).
 
-**Known limitation:** a mono mixdown of melody *and* drone does not transcribe. When the melody plays Sa, the
-drone's lower Sa sounds with it, and the mix is periodic at the lower octave, so the note reads an octave
-low. This is why the drone has its own channel. It fails with an `AudioError`, never with wrong source.
-A mono export of the melody channel alone works.
+**Over the air** (`sargam air`, `sargam verify --air`, `audio/channel.py`): a deterministic room model —
+both speakers into one microphone (right speaker 0.5 m further), 200 Hz–7 kHz band limit, reverberation
+(early reflections + exponential diffuse tail, RT60 0.3 s, reverberant/direct energy 0.25), 0.2% clock drift,
+pink noise at 30 dB SNR, recording gain. Limits are measured in docs/ROBUSTNESS.md.
 
 ### 7.3 Canonical source format
 
@@ -498,3 +510,10 @@ Recorded here as they are made; they override anything above that disagrees.
     avroh S R G m M P D N, with G→m and P→D forbidden going up. Its opening phrase is its chalan
     `S G R m G P M D P S'` instead of the aaroh, which also shows that recognition does not need the plain
     scale. The composer needs no change: its graph search only follows moves `allows_move` accepts.
+25. **Mono and over-the-air recordings** (features 1 and 2): rather than forbid a mono mix, the transcriber
+    detects a non-silent background and switches to spectral subtraction + harmonic sum (§7.2); clean
+    recordings keep YIN unchanged. Two synth changes make the drone separable without changing any source:
+    its peak halved (0.3 → 0.15) and pluck attacks softened (10 → 80 ms), so a pluck never looks like a
+    note's attack. The loudness window grew from 6 to 10 ms (a 65 Hz note flickered in 6 ms windows once a
+    background raised the threshold). Onset splitting handles reverberation. Stress result: every note of
+    every raga at tonics C3–B4, tempos 0.1–1.0 s, 8–48 kHz and 15–30 dB noise, all byte-exact in mono.

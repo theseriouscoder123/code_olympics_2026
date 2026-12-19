@@ -13,6 +13,7 @@ Steps (SPEC section 7.2):
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from sargam.lexer import MAX_TEMPO, MIN_TEMPO, Program, parse
 from sargam.pitch import MAX_SA_MIDI, MIN_SA_MIDI, hz_to_midi, midi_to_name
 from sargam.ragas import MAX_OCTAVE, MIN_OCTAVE, RAGAS, Raga, note_token
 
+from .spectral import QUIET_MIN, BackgroundPitch
 from .wavfile import read_wav
 
 # Silence longer than this is a phrase boundary; shorter is just the gap between two notes. It sits
@@ -31,12 +33,22 @@ from .wavfile import read_wav
 PHRASE_GAP = 0.11
 MIN_NOTE = 0.03  # sounding stretches shorter than this are clicks or noise, not notes
 HOP = 0.002  # loudness envelope resolution
-LOUDNESS_WINDOW = 0.006
+LOUDNESS_WINDOW = (
+    0.010  # at least ~2/3 of a period of the lowest note (65 Hz), so a note never flickers
+)
 # A frame is "sounding" when it rises this far from the background towards a typical note's level.
 # The background is the quietest loudness nearby: zero for a clean stereo melody channel, or the
 # drone's level when a mono export has mixed the drone in.
 SOUNDING_RATIO = 0.3
+# ... and a note must, at its loudest, rise at least this far: a drone string's pluck swells above
+# the background for a moment but never reaches the level of a sung or played note.
+NOTE_PEAK_RATIO = 0.5
+# A new note starts where loudness rises this much within ONSET_SPAN (a note's attack takes 8 ms).
+ONSET_DB = 4.0
+ONSET_SPAN = 0.012
 BACKGROUND_WINDOW = 2.2  # longer than the longest note (tempo <= 2 s), so it always spans a gap
+# Gaps quieter than this (relative to the notes) count as silence: the melody is alone.
+ACCOMPANIED = 0.01
 
 MIN_HZ = 55.0  # below mandra Sa of the lowest allowed tonic (C3 -> C2 = 65 Hz)
 MAX_HZ = 2100.0  # above taar Ni of the highest allowed tonic (B4 -> A#6 = 1865 Hz)
@@ -90,24 +102,75 @@ def detect_phrases(signal: np.ndarray, rate: int) -> list[list[Segment]]:
     # estimate climb to the level of the notes themselves.
     background = np.minimum(background, 0.5 * level)
     sounding = loud > background + SOUNDING_RATIO * np.maximum(level - background, 0)
+    measure = _pitch_method(signal, rate, sounding, background, level)
 
     phrases: list[list[Segment]] = []
     current: list[Segment] = []
     previous_end = None
-    for start, end in _runs(sounding):
+    for start, end in _split_at_onsets(_runs(sounding), loud, rate):
         # Convert with the hop actually used (a whole number of samples), or times drift.
         start_s, end_s = start * hop / rate, end * hop / rate
         if end_s - start_s < MIN_NOTE:
+            continue
+        floor = background[start:end].mean()
+        if loud[start:end].max() < floor + NOTE_PEAK_RATIO * max(level - floor, 0):
             continue
         if previous_end is not None and start_s - previous_end >= PHRASE_GAP and current:
             phrases.append(current)
             current = []
         a, b = int(start_s * rate), int(end_s * rate)
-        current.append(Segment(start_s, end_s, _note_pitch(signal[a:b], rate, start_s)))
+        current.append(Segment(start_s, end_s, measure(a, b, start_s)))
         previous_end = end_s
     if current:
         phrases.append(current)
     return phrases
+
+
+def _pitch_method(
+    signal: np.ndarray, rate: int, sounding: np.ndarray, background: np.ndarray, level: float
+) -> Callable[[int, int, float], float]:
+    """YIN when the gaps between notes are silent; background subtraction when they are not.
+
+    A clean melody channel keeps the exact, well-tested YIN path. A mono mix (melody and drone) or
+    a recording made with a microphone has a background, and gets the method built for that.
+    """
+    hop = _hop_samples(rate)
+    if np.median(background) <= ACCOMPANIED * level:
+        return lambda a, b, at: _note_pitch(signal[a:b], rate, at)
+    quiet = [(a * hop, b * hop) for a, b in _runs(~sounding) if (b - a) * hop >= QUIET_MIN * rate]
+    return BackgroundPitch(signal, rate, quiet, MIN_HZ, MAX_HZ).pitch
+
+
+def _split_at_onsets(
+    runs: list[tuple[int, int]], loud: np.ndarray, rate: int
+) -> list[tuple[int, int]]:
+    """Split sounding stretches where a new note starts inside them.
+
+    In a room, reverberation fills the short gap between two notes, so they sound as one stretch.
+    A note's attack still stands out as a sudden rise in loudness (the direct sound reaches the
+    microphone before the echoes), so split there. A clean recording has no such rise inside a
+    stretch, and is left as it was.
+    """
+    hop = _hop_samples(rate)
+    lag = max(1, int(ONSET_SPAN * rate / hop))
+    shortest = int(MIN_NOTE * rate / hop)
+    level_db = 20 * np.log10(loud + 1e-9)
+    rise = np.zeros_like(level_db)
+    rise[lag:] = level_db[lag:] - level_db[:-lag]
+    # Frames where the rise peaks above the threshold (the steepest moment of an attack).
+    peaks = np.zeros_like(rise, dtype=bool)
+    peaks[1:-1] = (rise[1:-1] >= ONSET_DB) & (rise[1:-1] >= rise[:-2]) & (rise[1:-1] > rise[2:])
+    candidates = np.flatnonzero(peaks)
+    split: list[tuple[int, int]] = []
+    for start, end in runs:
+        onsets = [start]
+        lo, hi = np.searchsorted(candidates, [start + shortest, end - shortest])
+        for frame in candidates[lo:hi]:
+            if frame - onsets[-1] >= shortest:
+                onsets.append(int(frame) - lag // 2)  # the rise is centred half a lag back
+        bounds = onsets + [end]
+        split += list(zip(bounds[:-1], bounds[1:]))
+    return split
 
 
 def _hop_samples(rate: int) -> int:

@@ -17,6 +17,7 @@ from sargam.formatter import canonical
 from sargam.lexer import parse
 from sargam.vm import Machine
 
+from .channel import Room, over_the_air
 from .synth import render
 from .transcribe import transcribe_text
 from .wavfile import write_wav
@@ -48,13 +49,22 @@ class RoundTrip:
 
 
 def verify(
-    text: str, input_text: str = "", max_steps: int = 1_000_000, keep: Path | None = None
+    text: str,
+    input_text: str = "",
+    max_steps: int = 1_000_000,
+    keep: Path | None = None,
+    room: Room | None = None,
 ) -> RoundTrip:
-    """Play, listen and compare. Raises SargamError if the original itself is invalid."""
+    """Play, listen and compare. Raises SargamError if the original itself is invalid.
+
+    With a `room`, the audio first travels through the simulated room (speakers, air, microphone).
+    """
     program = parse(text)
     instructions = decode(program)  # an invalid program is reported before any audio is made
     original = canonical(program)
     samples, rate = render(program)
+    if room is not None:
+        samples = over_the_air(samples, rate, room)
     with tempfile.TemporaryDirectory() as folder:
         wav = keep or Path(folder) / "verify.wav"
         write_wav(wav, samples, rate)

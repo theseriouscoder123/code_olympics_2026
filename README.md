@@ -412,7 +412,27 @@ PASS  both run to the same output (14 characters)
 ```
 
 Tested: every example; tonics from C3 to B4; tempos 0.1–0.4 s per note; 16, 22.05, 44.1 and 48 kHz; 8/24/32-bit
-files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and melody-only mono exports.
+files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and mono exports.
+
+### Through the air
+
+A recording does not have to stay a file. Melody and drone mixed into one channel transcribe too: the
+transcriber learns the drone's spectrum from the pauses between phrases, subtracts it from every note, and
+finds the fundamental from the harmonics that remain, the way an ear picks a voice out of a tanpura. That
+makes a microphone in a room possible. `sargam air` simulates one (both speakers into one microphone, a small
+speaker's missing bass, reverberation, background noise, two clocks that disagree), and `verify --air`
+proves the round trip through it:
+
+```console
+$ sargam verify examples/hello_bhupali.sargam --air
+played examples/hello_bhupali.sargam through a simulated room: 30.9 s of audio, 29 phrases
+PASS  listen recovered the source byte for byte
+PASS  both run to the same output (14 characters)
+```
+
+Reverberation fills the short gaps between notes, so the transcriber also splits notes at their attacks: the
+direct sound reaches the microphone before the echoes. To try a real room, play a WAV aloud and record it with
+any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
 
 ---
 
@@ -425,7 +445,8 @@ files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and
 | `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
 | `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
-| `sargam verify FILE [--input F] [--keep F.wav]` | play → listen → byte comparison → run both, in one step |
+| `sargam verify FILE [--input F] [--keep F.wav] [--air]` | play → listen → byte comparison → run both, in one step (`--air`: through a simulated room) |
+| `sargam air F.wav -o G.wav [--noise DB] [--reverb SEC]` | what a microphone in a room would record from F.wav |
 | `sargam compose FILE --raag R [-o F] [--sasm]` | compile `.bandish` / assemble `.sasm` and compose it into a raga |
 | `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
 | `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
@@ -466,13 +487,12 @@ huge numbers, infinite loops). `make test-all` adds the slower audio robustness 
 ## Known limitations
 
 - **Ragas are simplified.** Real ragas also have characteristic phrases (*pakad*), emphasised notes and
-  ornaments (*meend*, *gamak*). Sargam models the note set, direction rules and leap limits only, and
-  ships five ragas.
+  ornaments (*meend*, *gamak*). Sargam models the note set, direction rules, forbidden moves and leap
+  limits only.
 - **Audio is exact for Sargam's own recordings.** A human singing is not supported: real voices glide between
   notes and drift in pitch.
-- **A mono mix of melody and drone can't be transcribed.** When the melody plays Sa, the drone's lower Sa
-  makes it read an octave low. It fails with a clear error, never with wrong source; keep the file stereo (or
-  export the melody channel alone).
+- **Rooms have limits.** Strong reverberation (RT60 around 0.8 s with the microphone far from the speaker)
+  or noise near 10 dB SNR breaks the round trip; it then fails with an error or a visibly different source.
 - **Programs are long as music.** Each instruction is a phrase, so Hello World is about 30 seconds.
 
 ## Prior art

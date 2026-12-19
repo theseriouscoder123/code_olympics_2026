@@ -31,7 +31,7 @@ PRELUDE_REST = 0.6
 TAIL = 0.5
 
 MELODY_PEAK = 0.6
-DRONE_PEAK = 0.3
+DRONE_PEAK = 0.15
 ATTACK = 0.008
 RELEASE = 0.012
 
@@ -127,5 +127,5 @@ def _pluck(freq: float, t: np.ndarray) -> np.ndarray:
         detune = 1.0 + 0.0015 * ((number * 7) % 3 - 1)
         decay = np.exp(-t * (0.6 + 0.12 * number))
         sound += decay / number * np.sin(2 * np.pi * partial * detune * t)
-    attack = np.minimum(1.0, t / 0.01)
+    attack = np.minimum(1.0, t / 0.08)
     return sound * attack

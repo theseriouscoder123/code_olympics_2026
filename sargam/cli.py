@@ -13,12 +13,15 @@ from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
+
 from sargam import __version__
 from sargam.assembler import compose_source
+from sargam.audio.channel import Room, over_the_air
 from sargam.audio.roundtrip import verify
 from sargam.audio.synth import render
 from sargam.audio.transcribe import transcribe_text
-from sargam.audio.wavfile import write_wav
+from sargam.audio.wavfile import read_wav, write_wav
 from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
 from sargam.decoder import Instruction, Op, decode, diagnose
@@ -177,9 +180,12 @@ def cmd_listen(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     text = read_source(args.file)
     input_text = read_source(args.input) if args.input else ""
-    result = verify(text, input_text=input_text, keep=Path(args.keep) if args.keep else None)
+    room = _room(args) if args.air else None
+    keep = Path(args.keep) if args.keep else None
+    result = verify(text, input_text=input_text, keep=keep, room=room)
     phrases = len(parse(result.original).phrases)
-    print(f"played {args.file}: {result.seconds:.1f} s of audio, {phrases} phrases")
+    where = " through a simulated room" if room else ""
+    print(f"played {args.file}{where}: {result.seconds:.1f} s of audio, {phrases} phrases")
     if text.replace("\r\n", "\n") != result.original:
         print("  (compared with its canonical form; 'sargam fmt -w' makes the file canonical)")
     if result.identical:
@@ -191,6 +197,30 @@ def cmd_verify(args: argparse.Namespace) -> int:
     else:
         print("FAIL  the recovered program behaves differently")
     return 0 if result.identical and result.same_behaviour else 1
+
+
+def cmd_air(args: argparse.Namespace) -> int:
+    samples, rate = read_wav(args.file)
+    pcm = np.round(np.clip(samples, -1.0, 1.0) * 32767).astype(np.int16)
+    heard = over_the_air(pcm, rate, _room(args))
+    write_wav(args.output, heard, rate)
+    print(f"wrote {args.output}: {len(heard) / rate:.1f} s, as a microphone in the room hears it")
+    return 0
+
+
+def _room(args: argparse.Namespace) -> Room:
+    return Room(noise_db=args.noise, rt60=args.reverb, seed=args.seed)
+
+
+def _add_room_options(command: argparse.ArgumentParser) -> None:
+    default = Room()
+    command.add_argument(
+        "--noise", type=float, default=default.noise_db, metavar="DB", help="signal-to-noise ratio"
+    )
+    command.add_argument(
+        "--reverb", type=float, default=default.rt60, metavar="SEC", help="room reverberation RT60"
+    )
+    command.add_argument("--seed", type=int, default=0, help="seed for the room's random noise")
 
 
 def cmd_compose(args: argparse.Namespace) -> int:
@@ -355,6 +385,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
     verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
+    verify_cmd.add_argument(
+        "--air", action="store_true", help="send the audio through a simulated room first"
+    )
+    _add_room_options(verify_cmd)
+
+    air = command(
+        "air", cmd_air, "play a recording aloud in a simulated room", "a .wav made by 'sargam play'"
+    )
+    air.add_argument("-o", "--output", required=True, metavar="WAV", help="where to write it")
+    _add_room_options(air)
 
     compose = command(
         "compose",
