@@ -141,6 +141,20 @@ decode error: 'loop' is never closed
 3 problems found
 ```
 
+Once the notes are right, `check` also analyses the program's stack **without running it**, following
+every path through loops and function calls:
+
+```console
+$ sargam check leaky.sargam
+warning: each pass through this loop leaves the stack 1 deeper
+  --> leaky.sargam:6:1
+  ...
+  = hint: usually a missing 'pop' (or an extra one); a loop body should be stack-neutral
+```
+
+A phrase that will run out of stack values every time it is reached is a *stack error*; one that might on some
+path is a warning. Programs are music, so finding a bug before a minute of listening matters.
+
 Misspellings get suggestions too: `raag bhupaali` → *did you mean 'bhupali'?*, `Sa Re` → *'Sa' is 'S'*,
 `pusj 1` in assembly → *did you mean 'push'?*
 
@@ -303,7 +317,7 @@ files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and
 | Command | What it does |
 | --- | --- |
 | `sargam run FILE [--input F] [--max-steps N]` | run a program (stdin is read only if the program reads input) |
-| `sargam check FILE` | report every notation, grammar and loop problem (without running) |
+| `sargam check FILE` | report every notation, grammar, structure and stack problem (without running) |
 | `sargam explain FILE [--trace]` | phrase → steps → instruction listing, or a step-by-step stack trace |
 | `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |

@@ -102,12 +102,21 @@ def decode(program: Program, errors: list[SargamError] | None = None) -> list[In
 
 
 def diagnose(text: str, limit: int = 50) -> list[SargamError]:
-    """Every problem in a program (up to `limit`), sorted by position, for `sargam check`."""
+    """Every problem in a program (up to `limit`), sorted by position, for `sargam check`.
+
+    Once the notes, grammar and structure are clean, static stack analysis adds stack errors and
+    warnings (see `analysis`).
+    """
+    from sargam.analysis import analyze  # analysis builds on this module
+
     errors: list[SargamError] = []
     try:
-        decode(parse(text, errors), errors)
+        instructions = decode(parse(text, errors), errors)
     except SargamError as err:  # header problems stop everything
         errors.append(err)
+    else:
+        if not errors:
+            errors.extend(analyze(instructions))
     errors.sort(key=lambda err: (err.line or 0, err.col or 0))
     return errors[:limit]
 

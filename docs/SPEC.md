@@ -426,3 +426,11 @@ Recorded here as they are made; they override anything above that disagrees.
     digit notes like `push`, numbered by the assembler in order of first mention (`fn NAME`, `call NAME`). No
     nesting, one `RET` per function (early exit is an `if`); calls are resolved before the program starts, so an
     undefined function is an error at `check` time, not when it is reached.
+20. **Static stack analysis** (`sargam/analysis.py`, run by `sargam check`). Abstract interpretation of stack
+    depth as an interval per phrase, propagated through loops (widened after 3 passes) and calls. Functions
+    get a summary (values needed, net change) computed to a fixed point, so recursion is handled. Reports:
+    *stack error* when a phrase needs more values than the stack can hold on any path (it fails whenever
+    reached; `check` exits 1), *warning* when it may on some path, when a repeating loop's body is not
+    stack-neutral, and for functions never called. A loop whose `end` follows `push 0` never repeats (the
+    `if`/`not` macros) and is treated as a branch. When unsure (e.g. a function's effect never settles) it
+    stays silent. A property test runs 300 random programs and checks no stack error is a false alarm.

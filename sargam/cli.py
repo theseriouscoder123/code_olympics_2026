@@ -22,7 +22,7 @@ from sargam.audio.wavfile import write_wav
 from sargam.bf import bf_to_sasm
 from sargam.decoder import Instruction, Op, decode, diagnose
 from sargam.disasm import convert, disassemble
-from sargam.errors import SargamError, SargamRuntimeError
+from sargam.errors import SargamError, SargamRuntimeError, SargamWarning
 from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
@@ -97,15 +97,26 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_check(args: argparse.Namespace) -> int:
     text = read_source(args.file)
     problems = diagnose(text)
-    if not problems:
-        program = parse(text)
-        print(f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes")
-        return 0
     for problem in problems:
         print(problem.render(text, args.file) + "\n", file=sys.stderr)
-    count = len(problems)
-    print(f"{count} problem{'s' if count != 1 else ''} found", file=sys.stderr)
-    return 1
+    errors = [p for p in problems if not isinstance(p, SargamWarning)]
+    warnings = len(problems) - len(errors)
+    if errors:
+        summary = _count(len(errors), "problem") + " found"
+        print(
+            summary + (f" (and {_count(warnings, 'warning')})" if warnings else ""), file=sys.stderr
+        )
+        return 1
+    program = parse(text)
+    note = f", {_count(warnings, 'warning')}" if warnings else ""
+    print(
+        f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes{note}"
+    )
+    return 0
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}{'s' if number != 1 else ''}"
 
 
 def cmd_explain(args: argparse.Namespace) -> int:
@@ -290,7 +301,7 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     _add_run_options(command("run", cmd_run, "run a program"))
-    command("check", cmd_check, "report every notation, grammar and loop problem")
+    command("check", cmd_check, "report every notation, grammar, structure and stack problem")
 
     explain = command("explain", cmd_explain, "show how each phrase becomes an instruction")
     explain.add_argument("--trace", action="store_true", help="run it and show the stack per step")

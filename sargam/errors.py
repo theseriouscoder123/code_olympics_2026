@@ -133,3 +133,18 @@ class AudioError(SargamError):
     """A recording could not be read or transcribed."""
 
     kind = "audio error"
+
+
+class StackError(SargamError):
+    """Found by static analysis: this phrase will run out of stack values whenever it is reached."""
+
+    kind = "stack error"
+
+
+class SargamWarning(SargamError):
+    """Found by static analysis: probably a bug, but the program may still be correct.
+
+    Warnings are reported by `sargam check` without failing it, and never stop a program running.
+    """
+
+    kind = "warning"
