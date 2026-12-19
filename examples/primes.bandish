@@ -1,0 +1,21 @@
+# The primes below 100, by the sieve of Eratosthenes.
+array composite[100]
+
+let n = 2
+while n * n < 100 {
+    if not composite[n] {
+        let multiple = n * n
+        while multiple < 100 {
+            composite[multiple] = 1
+            multiple = multiple + n
+        }
+    }
+    n = n + 1
+}
+
+let k = 2
+while k < 100 {
+    if not composite[k] { print(k, " ") }
+    k = k + 1
+}
+println()

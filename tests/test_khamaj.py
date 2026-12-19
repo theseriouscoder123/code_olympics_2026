@@ -73,8 +73,13 @@ def test_symmetric_ragas_never_split():
         assert ops == [Op.PUSH, Op.NOP]
 
 
-def test_every_number_up_to_3000_composes_and_runs():
-    for value in range(3000):
+@pytest.mark.parametrize(
+    "values",
+    [range(0, 3000, 13), pytest.param(range(3000), marks=pytest.mark.slow)],
+    ids=["sample", "all-below-3000"],
+)
+def test_numbers_compose_and_run(values):
+    for value in values:
         assert run(decode(parse(compose_source(f"push {value} outn", KHAMAJ)))) == str(value)
 
 

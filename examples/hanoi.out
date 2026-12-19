@@ -1,0 +1,15 @@
+disc 1: A -> B
+disc 2: A -> C
+disc 1: B -> C
+disc 3: A -> B
+disc 1: C -> A
+disc 2: C -> B
+disc 1: A -> B
+disc 4: A -> C
+disc 1: B -> C
+disc 2: B -> A
+disc 1: C -> A
+disc 3: B -> C
+disc 1: A -> B
+disc 2: A -> C
+disc 1: B -> C

@@ -1,0 +1,22 @@
+# Which start below 30 has the longest Collatz chain (halve if even, else 3n + 1, until 1)?
+fn steps(n) {
+    let count = 0
+    while n != 1 {
+        if n % 2 == 0 { n = n / 2 } else { n = 3 * n + 1 }
+        count = count + 1
+    }
+    return count
+}
+
+let best = 1
+let longest = 0
+let start = 1
+while start < 30 {
+    let s = steps(start)
+    if s > longest {
+        best = start
+        longest = s
+    }
+    start = start + 1
+}
+println(best, " takes ", longest, " steps to reach 1")

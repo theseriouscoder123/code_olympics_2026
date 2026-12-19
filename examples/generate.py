@@ -1,7 +1,8 @@
-"""Regenerate every example .sargam from its .sasm source: `make examples`.
+"""Regenerate every example .sargam from its source: `make examples`.
 
-Examples are never edited by hand. Each `<name>_<raga>.sargam` is composed from `<name>.sasm`, and
-the golden tests fail if a checked-in file drifts from what the composer produces.
+Examples are never edited by hand. Each `<name>_<raga>.sargam` is composed from `<name>.bandish`
+(the high-level language), `<name>.sasm` (assembly) or `<name>.bf` (Brainfuck), and the golden tests
+fail if a checked-in file drifts from what the compiler and composer produce.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sargam.assembler import compose_source
+from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
 from sargam.ragas import get_raga
 
@@ -24,6 +26,13 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "cat": ("bhupali",),
     "factorial": ("khamaj",),
     "bf_hello": ("bhairav",),  # from bf_hello.bf: Brainfuck translated into a raga
+    # Written in Bandish, the high-level language:
+    "primes": ("malkauns",),
+    "hanoi": ("bhupali",),
+    "sort": ("bhairav",),
+    "guess": ("yaman",),
+    "rot13": ("khamaj",),
+    "collatz": ("bhupali",),
 }
 
 
@@ -41,6 +50,9 @@ def _sasm_source(name: str) -> str:
     bf_file = EXAMPLES_DIR / f"{name}.bf"
     if bf_file.exists():
         return bf_to_sasm(bf_file.read_text(encoding="utf-8"))
+    bandish_file = EXAMPLES_DIR / f"{name}.bandish"
+    if bandish_file.exists():
+        return compile_bandish(bandish_file.read_text(encoding="utf-8"))
     return (EXAMPLES_DIR / f"{name}.sasm").read_text(encoding="utf-8")
 
 

@@ -14,7 +14,7 @@ test-all:
 	$(PYTHON) -m pytest -q -m ""
 
 roundtrip:
-	$(PYTHON) -m pytest -q tests/test_roundtrip.py
+	$(PYTHON) -m pytest -q -m "" tests/test_roundtrip.py
 
 # Regenerate every example .sargam from its .sasm source. Examples are never hand-edited.
 examples:

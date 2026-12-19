@@ -1,0 +1,15 @@
+# ROT13: rotate every letter of the input by 13 places; everything else passes through.
+fn rotate(c, first) {
+    return (c - first + 13) % 26 + first
+}
+
+let c = read()
+while c != -1 {
+    if c >= 'a' and c <= 'z' {
+        c = rotate(c, 'a')
+    } elif c >= 'A' and c <= 'Z' {
+        c = rotate(c, 'A')
+    }
+    putc(c)
+    c = read()
+}

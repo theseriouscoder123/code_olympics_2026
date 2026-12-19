@@ -1,0 +1,34 @@
+# Insertion sort of twelve pseudo-random numbers.
+array values[12]
+
+# A small linear congruential generator, so the numbers are the same on every run.
+let seed = 7
+let i = 0
+while i < 12 {
+    seed = (seed * 37 + 11) % 101
+    values[i] = seed
+    i = i + 1
+}
+
+fn show() {
+    let j = 0
+    while j < 12 {
+        print(values[j], " ")
+        j = j + 1
+    }
+    println()
+}
+
+show()
+i = 1
+while i < 12 {
+    let current = values[i]
+    let j = i - 1
+    while j >= 0 and values[j] > current {
+        values[j + 1] = values[j]
+        j = j - 1
+    }
+    values[j + 1] = current
+    i = i + 1
+}
+show()

@@ -1,0 +1,13 @@
+# Towers of Hanoi: move 4 discs from peg A to peg C, by recursion.
+fn hanoi(discs, from, to, spare) {
+    if discs == 0 { return }
+    hanoi(discs - 1, from, spare, to)
+    print("disc ", discs, ": ")
+    putc('A' + from)
+    print(" -> ")
+    putc('A' + to)
+    println()
+    hanoi(discs - 1, spare, to, from)
+}
+
+hanoi(4, 0, 2, 1)

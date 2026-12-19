@@ -60,6 +60,7 @@ sargam run examples/fizzbuzz_yaman.sargam            # FizzBuzz, written as Raag
 sargam explain examples/countdown_malkauns.sargam    # how each phrase becomes an instruction
 sargam play examples/hello_bhupali.sargam -o hello.wav && sargam listen hello.wav --run
 sargam verify examples/hello_bhupali.sargam          # the whole round trip, checked, in one command
+sargam run examples/hanoi_bhupali.sargam             # Towers of Hanoi, written in Bandish
 echo "any text" | sargam run examples/cat_bhupali.sargam
 sargam bf examples/bf_hello.bf --raag yaman -o bf.sargam && sargam run bf.sargam
 ```
@@ -224,7 +225,51 @@ where  notes        steps        instruction
 
 ---
 
-## Writing programs: the assembler and composer
+## Bandish: a real language that compiles into ragas
+
+A *bandish* is the fixed composition a singer performs within a raga. In Sargam it is a small
+high-level language (variables, functions, recursion, `if`/`elif`/`else`, `while`, arrays) that
+compiles to the stack assembly below, and from there into any raga:
+
+```text
+# examples/hanoi.bandish
+fn hanoi(discs, from, to, spare) {
+    if discs == 0 { return }
+    hanoi(discs - 1, from, spare, to)
+    print("disc ", discs, ": ")
+    putc('A' + from)
+    print(" -> ")
+    putc('A' + to)
+    println()
+    hanoi(discs - 1, spare, to, from)
+}
+
+hanoi(4, 0, 2, 1)
+```
+
+```bash
+sargam compose examples/hanoi.bandish --raag bhupali -o hanoi.sargam   # 205 phrases of Raag Bhupali
+sargam run hanoi.sargam                                                 # the 15 moves
+sargam compose examples/hanoi.bandish --raag bhupali --sasm             # see the compiled assembly
+```
+
+The machine has only a stack, a memory and the `fn`/`call`/`ret` phrases, so the compiler builds the rest:
+each call gets a frame of memory cells (so recursion and private locals work), `return` can appear anywhere
+(a flag skips the rest of the function), and `<` is computed from the identity `x // (x*x + 1) = -1 if x < 0
+else 0`, since the machine has no comparison. Details: [docs/SPEC.md §8b](docs/SPEC.md).
+
+Programs written in Bandish (all in `examples/`, each checked against an independent Python implementation):
+
+| Program | What it shows | Raga |
+| --- | --- | --- |
+| `primes.bandish` | sieve of Eratosthenes with an array | Malkauns |
+| `hanoi.bandish` | recursion with four parameters | Bhupali |
+| `sort.bandish` | insertion sort, nested loops, a function | Bhairav |
+| `guess.bandish` | an interactive game (finds your number by binary search) | Yaman |
+| `rot13.bandish` | a text filter over standard input | Khamaj |
+| `collatz.bandish` | functions with loops and `if`/`else` | Bhupali |
+
+## Under Bandish: the assembler and composer
 
 Writing notes by hand is fun once. For real programs, write readable stack assembly (`.sasm`) and let
 `sargam compose` turn it into a melody in any raga:
@@ -322,7 +367,7 @@ files; and (slow tests, `make test-all`) 30 dB white noise, quiet recordings and
 | `sargam play FILE [-o F.wav] [--sa NOTE] [--tempo S]` | render as music |
 | `sargam listen F.wav [-o F] [--run]` | transcribe a recording back into source (and run it) |
 | `sargam verify FILE [--input F] [--keep F.wav]` | play → listen → byte comparison → run both, in one step |
-| `sargam compose FILE.sasm --raag R [-o F]` | compose assembly into a raga |
+| `sargam compose FILE --raag R [-o F] [--sasm]` | compile `.bandish` / assemble `.sasm` and compose it into a raga |
 | `sargam convert FILE --raag R [-o F]` | the same program, re-composed in another raga |
 | `sargam bf FILE.bf --raag R [-o F] [--sasm]` | translate Brainfuck |
 | `sargam disasm FILE` | read a program back as assembly |

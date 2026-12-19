@@ -287,6 +287,37 @@ The melody therefore moves stepwise and stays in the middle octave, and every ph
 Examples are `examples/<name>.sasm`, composed by `examples/generate.py` (`make examples`) into
 `examples/<name>_<raga>.sargam`; expected output is `<name>.out`, optional input `<name>.in`.
 
+## 8b. Bandish: the high-level language (`.bandish` → `.sasm`)
+
+`sargam compose FILE.bandish --raag R` compiles with `sargam/bandish.py`, then composes as for `.sasm`
+(`--sasm` prints the compiled assembly, commented with source lines).
+
+```text
+program   := (function | 'array' NAME '[' NUMBER ']' | statement)*
+function  := 'fn' NAME '(' [NAME (',' NAME)*] ')' block
+block     := '{' statement* '}'
+statement := 'let' NAME '=' expr | NAME ['[' expr ']'] '=' expr
+           | 'if' expr block ('elif' expr block)* ['else' block]
+           | 'while' expr block | 'return' [expr] | call          (';' between statements is optional)
+expr      := or-chain of: and / comparisons (== != < <= > >=, 'not' prefix) / + - / * / % / unary - /
+             NUMBER | 'c' | NAME | NAME '[' expr ']' | call | '(' expr ')'
+builtins  := print(args...)  println(args...)  putc(code)  read()
+```
+
+- Integers only (arbitrary size, capped by the VM); `/` and `%` floor like Python. Comparisons and `and`/`or`/`not`
+  give 1 or 0; both sides of `and`/`or` are always evaluated. Strings appear only as `print`/`println` arguments.
+- Top-level `let` makes a global (memory address 1, 2, ... in declaration order); `array a[n]` reserves `n` cells
+  after them; together they must fit below address 3125. No bounds check at run time (a constant index is
+  checked at compile time).
+- Calls get a **frame** in memory: address 0 holds the frame pointer, frames start at 3125 and grow upward;
+  parameters, locals, the result and a "returned" flag each have a slot. So recursion works and locals are
+  private to each call. Arguments are evaluated left to right and passed on the stack.
+- `return` may appear anywhere: it stores the result and sets the flag; statements after a possible return,
+  and loop conditions, are guarded by the flag (the VM's `ret` can only end a function at its last phrase).
+  A function without `return` gives 0.
+- `x < 0` uses the identity `x // (x*x + 1) = -1 if x < 0 else 0` (the VM has no comparison instruction).
+- Function labels are prefixed (`f_name`) in the generated assembly, so names may match instructions.
+
 ## 9. Brainfuck translator (`sargam bf`) — Turing-completeness proof
 
 `sargam bf prog.bf --raag <name>` translates Brainfuck to `.sasm` (`--sasm` shows it) and composes it.
@@ -434,3 +465,7 @@ Recorded here as they are made; they override anything above that disagrees.
     stack-neutral, and for functions never called. A loop whose `end` follows `push 0` never repeats (the
     `if`/`not` macros) and is treated as a branch. When unsure (e.g. a function's effect never settles) it
     stays silent. A property test runs 300 random programs and checks no stack error is a false alarm.
+21. **Bandish**, a high-level language compiled to `.sasm` (§8b), so real programs can be written: examples
+    `primes` (sieve), `hanoi` (recursion), `sort` (insertion sort), `guess` (interactive binary search),
+    `rot13` (text filter) and `collatz`. Their golden outputs come from independent Python implementations.
+    Examples longer than 250 phrases round-trip in `make roundtrip` and the slow tests, keeping `make test` fast.

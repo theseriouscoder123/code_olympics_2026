@@ -1,0 +1,34 @@
+# Think of a number from 1 to 100; I will find it by binary search.
+# Answer each guess with one letter: h (higher), l (lower) or y (yes).
+fn answer() {
+    let c = read()
+    while c == ' ' or c == '\n' { c = read() }
+    return c
+}
+
+let low = 1
+let high = 100
+let tries = 0
+let done = 0
+println("Think of a number from 1 to 100.")
+while not done {
+    let guess = (low + high) / 2
+    tries = tries + 1
+    println("Is it ", guess, "?")
+    let reply = answer()
+    if reply == 'y' {
+        println("Found it in ", tries, " tries.")
+        done = 1
+    } elif reply == 'h' {
+        low = guess + 1
+    } elif reply == 'l' {
+        high = guess - 1
+    } else {
+        println("I did not understand; stopping.")
+        done = 1
+    }
+    if low > high and not done {
+        println("You changed your number!")
+        done = 1
+    }
+}

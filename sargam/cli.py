@@ -19,10 +19,11 @@ from sargam.audio.roundtrip import verify
 from sargam.audio.synth import render
 from sargam.audio.transcribe import transcribe_text
 from sargam.audio.wavfile import write_wav
+from sargam.bandish import compile_bandish
 from sargam.bf import bf_to_sasm
 from sargam.decoder import Instruction, Op, decode, diagnose
 from sargam.disasm import convert, disassemble
-from sargam.errors import SargamError, SargamRuntimeError, SargamWarning
+from sargam.errors import AssemblyError, SargamError, SargamRuntimeError, SargamWarning
 from sargam.explain import listing, trace
 from sargam.formatter import canonical, format_tempo
 from sargam.lexer import DEFAULT_TEMPO, parse, parse_sa, parse_tempo
@@ -192,7 +193,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def cmd_compose(args: argparse.Namespace) -> int:
-    emit(_compose(read_source(args.file), args), args.output)
+    text = read_source(args.file)
+    if Path(args.file).suffix.lower() != ".bandish":
+        emit(_compose(text, args), args.output)
+        return 0
+    sasm = compile_bandish(text)  # errors point into the .bandish file
+    if args.sasm:
+        write_exact(sasm)
+        return 0
+    try:
+        emit(_compose(sasm, args), args.output)
+    except AssemblyError as err:  # pragma: no cover - the compiler only emits valid assembly
+        raise SargamError(f"cannot compose the compiled program: {err.message}") from None
     return 0
 
 
@@ -328,8 +340,15 @@ def build_parser() -> argparse.ArgumentParser:
     verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
     verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
 
-    _add_compose_options(
-        command("compose", cmd_compose, "compose .sasm assembly into a raga", "a .sasm file")
+    compose = command(
+        "compose",
+        cmd_compose,
+        "compose a .bandish or .sasm program into a raga",
+        "a .bandish or .sasm file",
+    )
+    _add_compose_options(compose)
+    compose.add_argument(
+        "--sasm", action="store_true", help="for .bandish: print the compiled .sasm"
     )
     _add_compose_options(command("convert", cmd_convert, "re-compose a program into another raga"))
     bf = command("bf", cmd_bf, "translate Brainfuck into a raga", "a Brainfuck source file")
