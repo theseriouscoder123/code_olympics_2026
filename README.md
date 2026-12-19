@@ -37,6 +37,30 @@ Sargam takes that seriously:
 
 It exists because nobody asked for it, and because "a wrong note is a bug" turned out to be literally true.
 
+### In 30 seconds, for a judge
+
+1. `make install && make test` (or `pip install -e ".[dev]"` and `python -m pytest -q`).
+2. `sargam verify examples/hello_bhupali.sargam`: plays a program, listens to the audio, rebuilds the
+   source byte for byte and runs both.
+3. `sargam check examples/errors/typo.sargam`: a wrong note in a raga is a compile error, with a caret and
+   a suggested note.
+4. `sargam run examples/hanoi_bhupali.sargam`: real programs, written in Bandish and compiled to ragas.
+5. Open the [browser playground](#or-in-your-browser): no install at all.
+
+### Contents
+
+| Section | What it shows |
+| --- | --- |
+| [Quick start](#quick-start) | install, test, first commands; the browser playground |
+| [Sargam in two minutes](#sargam-in-two-minutes) | notes, ragas as grammar, besur errors, how movement becomes instructions |
+| [Bandish](#bandish-a-real-language-that-compiles-into-ragas) | a high-level language (functions, arrays, recursion) that compiles into ragas |
+| [Under Bandish](#under-bandish-the-assembler-and-composer) | the assembler and the composer that turns instructions into melody |
+| [Turing completeness](#turing-completeness-brainfuck-in-a-raga) | Brainfuck in a raga; a raga that sings itself (a quine) |
+| [The audio round trip](#the-audio-round-trip) | play, listen, rooms, meend, a human singer, taal and tabla, scores, MIDI, a debugger, a checksum, any file as a raga |
+| [Commands](#commands) · [Design decisions](#design-decisions) | every command; why it is built this way |
+| [Testing](#testing) · [Known limitations](#known-limitations) | what is tested, what is measured, what does not work |
+| [AI usage](#ai-usage) · [Project layout](#project-layout) | how it was built; where the code lives |
+
 ---
 
 ## Quick start
@@ -46,7 +70,7 @@ Needs Python 3.11+ (the only runtime dependency is numpy).
 ```bash
 git clone <this repo> && cd Sargam
 make install          # pip install -e ".[dev]"
-make test             # about 1,000 tests, ~30 s
+make test             # about 1,750 tests, ~1 minute
 make roundtrip        # every example: play -> listen -> byte-identical source -> same output
 ```
 
@@ -55,7 +79,7 @@ No `make` (e.g. plain Windows)? Use `pip install -e ".[dev]"` and `python -m pyt
 Then try:
 
 ```bash
-sargam ragas                                         # the five ragas and their notes
+sargam ragas                                         # the six ragas and their notes
 sargam run examples/fizzbuzz_yaman.sargam            # FizzBuzz, written as Raag Yaman
 sargam explain examples/countdown_malkauns.sargam    # how each phrase becomes an instruction
 sargam play examples/hello_bhupali.sargam -o hello.wav && sargam listen hello.wav --run
@@ -64,8 +88,6 @@ sargam run examples/hanoi_bhupali.sargam             # Towers of Hanoi, written 
 echo "any text" | sargam run examples/cat_bhupali.sargam
 sargam bf examples/bf_hello.bf --raag yaman -o bf.sargam && sargam run bf.sargam
 ```
-
----
 
 ### Or in your browser
 
@@ -114,13 +136,15 @@ direction you reach it from**. Gaud Sarang goes further: it is *vakra*, so some 
 grammar enforces both:
 
 ```console
-$ sargam check gaud.sargam
+$ sargam check examples/errors/gaud.sargam
 besur: Raag Gaud Sarang does not move up from 'G' straight to 'm'
-  --> gaud.sargam:3:7
+  --> examples/errors/gaud.sargam:4:7
    |
- 3 | S R G m ,
+ 4 | S R G m ,
    |       ^
   = hint: it is a vakra (zig-zag) raga: turn back through another note first, as its opening phrase does (S G R m G P M D P S')
+
+1 problem found
 ```
 
 **Ragas are data, not code.** They live in [`sargam/ragas.toml`](sargam/ragas.toml); add your own in a file of
@@ -155,36 +179,42 @@ R R D ,
 ### Besur: the raga's syntax errors
 
 ```console
-$ sargam check typo.sargam
+$ sargam check examples/errors/besur.sargam
 besur: 'M' (tivra Ma) is not in Raag Bhupali
-  --> typo.sargam:4:5
+  --> examples/errors/besur.sargam:5:5
    |
- 4 | G G M ,
+ 5 | G G M ,
    |     ^
   = hint: nearest allowed: 'G' or 'P'. Raag Bhupali uses S R G P D
+
+1 problem found
 ```
 
 `check` reports every problem in the file at once, in order, like a compiler:
 
 ```console
-$ sargam check typo.sargam
+$ sargam check examples/errors/typo.sargam
 besur: 'M' (tivra Ma) is not in Raag Bhupali
-  --> typo.sargam:3:17
+  --> examples/errors/typo.sargam:4:17
    |
- 3 | S R G D G , G G M , S D S S' ,
+ 4 | S R G D G , G G M , S D S S' ,
    |                 ^
   = hint: nearest allowed: 'G' or 'P'. Raag Bhupali uses S R G P D
 
 besur: leap of 5 degrees from 'S' to 'S''
-  --> typo.sargam:3:27
+  --> examples/errors/typo.sargam:4:27
    |
- 3 | S R G D G , G G M , S D S S' ,
+ 4 | S R G D G , G G M , S D S S' ,
    |                           ^^
   = hint: Sargam allows at most 4 within a phrase; move the note an octave or split the phrase
 
-decode error: 'loop' is never closed
-  --> typo.sargam:4:1
-   ...
+decode error: 'outc' takes no operand
+  --> examples/errors/typo.sargam:5:7
+   |
+ 5 | S S P S ,
+   |       ^
+  = hint: remove 'S' or end the phrase with ',' before it
+
 3 problems found
 ```
 
@@ -192,11 +222,22 @@ Once the notes are right, `check` also analyses the program's stack **without ru
 every path through loops and function calls:
 
 ```console
-$ sargam check leaky.sargam
+$ sargam check examples/errors/leaky.sargam
 warning: each pass through this loop leaves the stack 1 deeper
-  --> leaky.sargam:6:1
-  ...
+  --> examples/errors/leaky.sargam:7:1
+   |
+ 7 | S D ,
+   | ^^^
   = hint: usually a missing 'pop' (or an extra one); a loop body should be stack-neutral
+
+warning: 'outn' needs 1 value(s) but the stack holds nothing on some paths here
+  --> examples/errors/leaky.sargam:13:1
+    |
+ 13 | P P S ,
+    | ^^^^^
+  = hint: on at least one path through the program the stack is too shallow here
+
+ok: 9 phrases in Raag Bhupali, no besur notes, 2 warnings
 ```
 
 A phrase that will run out of stack values every time it is reached is a *stack error*; one that might on some
@@ -213,11 +254,11 @@ Three rules make a note besur:
 3. in an asymmetric raga, it is reached from the wrong direction:
 
 ```console
-$ sargam check khamaj.sargam
+$ sargam check examples/errors/khamaj.sargam
 besur: 'R' (shuddha Re) is not used ascending in Raag Khamaj
-  --> khamaj.sargam:3:3
+  --> examples/errors/khamaj.sargam:4:3
    |
- 3 | S R ,
+ 4 | S R ,
    |   ^
   = hint: reach it from above, or start a new phrase on it. Raag Khamaj: S G m P D N S' / S' n D P m G R S
 
@@ -648,7 +689,7 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 ## Testing
 
 `make test` runs about 1,750 tests in about a minute: every token, grammar rule and instruction in every
-raga; every assembler macro; golden output for every example; disassemble → re-compose in all five ragas for
+raga; every assembler macro; golden output for every example; disassemble → re-compose in all six ragas for
 every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
 stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
 huge numbers, infinite loops). `make test-all` adds the slower audio robustness tests.
@@ -689,13 +730,16 @@ in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by
 ## Project layout
 
 ```text
-sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish, analysis, quine, tihai,
+sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish_syntax + bandish (parser,
+               compiler), analysis, quine, tihai,
                encode, taal, explain, debug, score, midi, performance (timeline), formatter, suggest,
                web (the playground's API), cli; ragas.py + ragas.toml (the ragas, as data)
-sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), spectral (pitch under a drone), channel (the room),
+sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), spectral (pitch under a
+               drone), channel (the room),
                tabla, rhythm (hearing the taal), roundtrip (verify), wavfile
 tools/         robustness.py (writes docs/ROBUSTNESS.md), build_playground.py (the page's bundle)
-examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples)
+examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples);
+               errors/ holds the deliberately broken programs the README checks
 tests/         pytest suite
 docs/          SPEC.md (language reference), ROBUSTNESS.md (measured limits), playground/ (the
                browser version), PLAN.md, CONTEXT.md

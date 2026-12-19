@@ -1,0 +1,14 @@
+# Deliberately wrong (leaky): the loop duplicates its counter and never pops the copy.
+raag bhupali
+sa C#4
+tempo 0.2
+---
+S R P ,
+S D ,
+G P R ,
+G S ,
+S S R ,
+D S ,
+R S ,
+P P S ,
+S ,

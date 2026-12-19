@@ -437,130 +437,6 @@ def _read_stdin() -> str:
 # ---------------------------------------------------------------------------------------------
 
 
-def build_parser() -> argparse.ArgumentParser:
-    """All subcommands; each sets `handler`, the function `main` calls."""
-    parser = argparse.ArgumentParser(
-        prog="sargam",
-        description="A programming language where every program is a raga.",
-    )
-    parser.add_argument("--version", action="version", version=f"sargam {__version__}")
-    parser.add_argument(
-        "--ragas",
-        action="append",
-        default=[],
-        metavar="FILE",
-        help="also load the ragas defined in FILE (TOML, like sargam/ragas.toml)",
-    )
-    commands = parser.add_subparsers(dest="command", required=True, metavar="<command>")
-
-    def command(
-        name: str, handler: Callable[[argparse.Namespace], int], help: str, file_help: str = SOURCE
-    ) -> argparse.ArgumentParser:
-        sub = commands.add_parser(name, help=help)
-        sub.add_argument("file", help=file_help)
-        sub.set_defaults(handler=handler)
-        return sub
-
-    _add_run_options(command("run", cmd_run, "run a program"))
-    command("check", cmd_check, "report every notation, grammar, structure and stack problem")
-
-    explain = command("explain", cmd_explain, "show how each phrase becomes an instruction")
-    explain.add_argument("--trace", action="store_true", help="run it and show the stack per step")
-    explain.add_argument("--input", metavar="FILE", help="input text for --trace")
-    explain.add_argument(
-        "--steps", type=_positive_int, default=200, metavar="N", help="steps to trace (200)"
-    )
-
-    play = command("play", cmd_play, "render a program as music (WAV)")
-    play.add_argument("-o", "--output", metavar="WAV", help="output file (default: <name>.wav)")
-    play.add_argument("--sa", metavar="NOTE", help="override the tonic, e.g. D4")
-    play.add_argument("--tempo", metavar="SEC", help="override seconds per note")
-    play.add_argument("--meend", action="store_true", help=MEEND_HELP)
-    play.add_argument("--human", type=int, metavar="SEED", help=HUMAN_HELP)
-
-    debug = command("debug", cmd_debug, "step through a program, phrase by phrase")
-    debug.add_argument("--input", metavar="FILE", help="input text for the program's 'read'")
-
-    score = command("score", cmd_score, "draw the program as a score (an HTML page)")
-    score.add_argument("-o", "--output", metavar="HTML", help="output file (default: <name>.html)")
-    score.add_argument(
-        "--listen", metavar="WAV", help="draw this recording's spectrogram and what listen heard"
-    )
-
-    midi = command("midi", cmd_midi, "write the performance as a MIDI file, for notation software")
-    midi.add_argument("-o", "--output", metavar="MID", help="output file (default: <name>.mid)")
-    midi.add_argument("--meend", action="store_true", help="glides as pitch bends")
-
-    listen = command(
-        "listen", cmd_listen, "recover a program from a recording", "a .wav made by 'sargam play'"
-    )
-    listen.add_argument("-o", "--output", metavar="FILE", help="write the recovered source here")
-    listen.add_argument("--run", action="store_true", help="run the recovered program")
-    _add_run_options(listen)
-
-    verify_cmd = command(
-        "verify", cmd_verify, "prove the round trip: play, listen, compare, run both"
-    )
-    verify_cmd.add_argument("--input", metavar="FILE", help="input text for both runs")
-    verify_cmd.add_argument("--keep", metavar="WAV", help="also keep the rendered audio here")
-    verify_cmd.add_argument("--meend", action="store_true", help=MEEND_HELP)
-    verify_cmd.add_argument("--human", type=int, metavar="SEED", help=HUMAN_HELP)
-    verify_cmd.add_argument(
-        "--air", action="store_true", help="send the audio through a simulated room first"
-    )
-    _add_room_options(verify_cmd)
-
-    seal_cmd = command("seal", cmd_seal, "append a tihai: a checksum played three times")
-    seal_cmd.add_argument("-w", "--write", action="store_true", help="seal the file in place")
-    seal_cmd.add_argument("-o", "--output", metavar="FILE", help="write here instead of stdout")
-
-    encode = command("encode", cmd_encode, "turn any file into a sealed raga", "any file")
-    _add_compose_options(encode)
-    decode_cmd = command(
-        "decode", cmd_decode, "get the file back from an encoded raga", "a .wav or .sargam"
-    )
-    decode_cmd.add_argument("-o", "--output", required=True, metavar="FILE", help="file to write")
-
-    air = command(
-        "air", cmd_air, "play a recording aloud in a simulated room", "a .wav made by 'sargam play'"
-    )
-    air.add_argument("-o", "--output", required=True, metavar="WAV", help="where to write it")
-    _add_room_options(air)
-
-    compose = command(
-        "compose",
-        cmd_compose,
-        "compose a .bandish or .sasm program into a raga",
-        "a .bandish or .sasm file",
-    )
-    _add_compose_options(compose)
-    compose.add_argument(
-        "--taal", metavar="TAAL", help="set it in a taal, ending on sam (see 'sargam taals')"
-    )
-    compose.add_argument(
-        "--sasm", action="store_true", help="for .bandish: print the compiled .sasm"
-    )
-    _add_compose_options(command("convert", cmd_convert, "re-compose a program into another raga"))
-    bf = command("bf", cmd_bf, "translate Brainfuck into a raga", "a Brainfuck source file")
-    _add_compose_options(bf)
-    bf.add_argument("--sasm", action="store_true", help="print the intermediate .sasm instead")
-    command("disasm", cmd_disasm, "show a program as readable assembly (.sasm)")
-    quine = commands.add_parser("quine", help="write a raga that prints its own source")
-    _add_compose_options(quine)
-    quine.set_defaults(handler=cmd_quine)
-
-    fmt = command("fmt", cmd_fmt, "rewrite a program in canonical form")
-    fmt.add_argument("-w", "--write", action="store_true", help="overwrite the file")
-
-    commands.add_parser("ragas", help="list the ragas and their notes").set_defaults(
-        handler=cmd_ragas
-    )
-    commands.add_parser("taals", help="list the taals and their thekas").set_defaults(
-        handler=cmd_taals
-    )
-    return parser
-
-
 def _add_compose_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--raag", required=True, metavar="RAGA", help="the raga to use (see 'sargam ragas')"
@@ -589,6 +465,211 @@ def _positive_int(text: str) -> int:
     if value <= 0:
         raise argparse.ArgumentTypeError(f"'{text}' is not a positive whole number")
     return value
+
+
+Option = tuple[tuple[str, ...], dict] | Callable[[argparse.ArgumentParser], None]
+
+
+def _opt(*flags: str, **settings: object) -> Option:
+    """One argument of a subcommand, written as the table below reads best."""
+    return flags, settings
+
+
+def _output(kind: str, default: str | None = None, **settings: object) -> Option:
+    where = (
+        f"output file (default: <name>.{default})" if default else "write here instead of stdout"
+    )
+    return _opt("-o", "--output", metavar=kind, help=settings.pop("help", where), **settings)
+
+
+MEEND = _opt("--meend", action="store_true", help=MEEND_HELP)
+HUMAN = _opt("--human", type=int, metavar="SEED", help=HUMAN_HELP)
+RECORDING = "a .wav made by 'sargam play'"
+
+# Every subcommand: name, handler, help, what its file argument is (None: it takes no file), and its
+# options in the order --help lists them. Shared groups (_add_*_options) appear as functions.
+COMMANDS: list[tuple[str, Callable[[argparse.Namespace], int], str, str | None, list[Option]]] = [
+    ("run", cmd_run, "run a program", SOURCE, [_add_run_options]),
+    ("check", cmd_check, "report every notation, grammar, structure and stack problem", SOURCE, []),
+    (
+        "explain",
+        cmd_explain,
+        "show how each phrase becomes an instruction",
+        SOURCE,
+        [
+            _opt("--trace", action="store_true", help="run it and show the stack per step"),
+            _opt("--input", metavar="FILE", help="input text for --trace"),
+            _opt(
+                "--steps", type=_positive_int, default=200, metavar="N", help="steps to trace (200)"
+            ),
+        ],
+    ),
+    (
+        "play",
+        cmd_play,
+        "render a program as music (WAV)",
+        SOURCE,
+        [
+            _output("WAV", "wav"),
+            _opt("--sa", metavar="NOTE", help="override the tonic, e.g. D4"),
+            _opt("--tempo", metavar="SEC", help="override seconds per note"),
+            MEEND,
+            HUMAN,
+        ],
+    ),
+    (
+        "debug",
+        cmd_debug,
+        "step through a program, phrase by phrase",
+        SOURCE,
+        [_opt("--input", metavar="FILE", help="input text for the program's 'read'")],
+    ),
+    (
+        "score",
+        cmd_score,
+        "draw the program as a score (an HTML page)",
+        SOURCE,
+        [
+            _output("HTML", "html"),
+            _opt(
+                "--listen",
+                metavar="WAV",
+                help="draw this recording's spectrogram and what listen heard",
+            ),
+        ],
+    ),
+    (
+        "midi",
+        cmd_midi,
+        "write the performance as a MIDI file, for notation software",
+        SOURCE,
+        [_output("MID", "mid"), _opt("--meend", action="store_true", help="glides as pitch bends")],
+    ),
+    (
+        "listen",
+        cmd_listen,
+        "recover a program from a recording",
+        RECORDING,
+        [
+            _output("FILE", help="write the recovered source here"),
+            _opt("--run", action="store_true", help="run the recovered program"),
+            _add_run_options,
+        ],
+    ),
+    (
+        "verify",
+        cmd_verify,
+        "prove the round trip: play, listen, compare, run both",
+        SOURCE,
+        [
+            _opt("--input", metavar="FILE", help="input text for both runs"),
+            _opt("--keep", metavar="WAV", help="also keep the rendered audio here"),
+            MEEND,
+            HUMAN,
+            _opt(
+                "--air", action="store_true", help="send the audio through a simulated room first"
+            ),
+            _add_room_options,
+        ],
+    ),
+    (
+        "seal",
+        cmd_seal,
+        "append a tihai: a checksum played three times",
+        SOURCE,
+        [
+            _opt("-w", "--write", action="store_true", help="seal the file in place"),
+            _output("FILE"),
+        ],
+    ),
+    ("encode", cmd_encode, "turn any file into a sealed raga", "any file", [_add_compose_options]),
+    (
+        "decode",
+        cmd_decode,
+        "get the file back from an encoded raga",
+        "a .wav or .sargam",
+        [_output("FILE", required=True, help="file to write")],
+    ),
+    (
+        "air",
+        cmd_air,
+        "play a recording aloud in a simulated room",
+        RECORDING,
+        [_output("WAV", required=True, help="where to write it"), _add_room_options],
+    ),
+    (
+        "compose",
+        cmd_compose,
+        "compose a .bandish or .sasm program into a raga",
+        "a .bandish or .sasm file",
+        [
+            _add_compose_options,
+            _opt(
+                "--taal",
+                metavar="TAAL",
+                help="set it in a taal, ending on sam (see 'sargam taals')",
+            ),
+            _opt("--sasm", action="store_true", help="for .bandish: print the compiled .sasm"),
+        ],
+    ),
+    (
+        "convert",
+        cmd_convert,
+        "re-compose a program into another raga",
+        SOURCE,
+        [_add_compose_options],
+    ),
+    (
+        "bf",
+        cmd_bf,
+        "translate Brainfuck into a raga",
+        "a Brainfuck source file",
+        [
+            _add_compose_options,
+            _opt("--sasm", action="store_true", help="print the intermediate .sasm instead"),
+        ],
+    ),
+    ("disasm", cmd_disasm, "show a program as readable assembly (.sasm)", SOURCE, []),
+    ("quine", cmd_quine, "write a raga that prints its own source", None, [_add_compose_options]),
+    (
+        "fmt",
+        cmd_fmt,
+        "rewrite a program in canonical form",
+        SOURCE,
+        [_opt("-w", "--write", action="store_true", help="overwrite the file")],
+    ),
+    ("ragas", cmd_ragas, "list the ragas and their notes", None, []),
+    ("taals", cmd_taals, "list the taals and their thekas", None, []),
+]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """All subcommands, from COMMANDS; each sets `handler`, the function `main` calls."""
+    parser = argparse.ArgumentParser(
+        prog="sargam",
+        description="A programming language where every program is a raga.",
+    )
+    parser.add_argument("--version", action="version", version=f"sargam {__version__}")
+    parser.add_argument(
+        "--ragas",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="also load the ragas defined in FILE (TOML, like sargam/ragas.toml)",
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="<command>")
+    for name, handler, summary, file_help, options in COMMANDS:
+        sub = commands.add_parser(name, help=summary)
+        if file_help is not None:
+            sub.add_argument("file", help=file_help)
+        for option in options:
+            if callable(option):
+                option(sub)
+            else:
+                flags, settings = option
+                sub.add_argument(*flags, **settings)
+        sub.set_defaults(handler=handler)
+    return parser
 
 
 # ---------------------------------------------------------------------------------------------

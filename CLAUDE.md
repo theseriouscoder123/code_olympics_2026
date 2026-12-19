@@ -88,7 +88,7 @@ sargam play   examples/hello_bhupali.sargam -o hello.wav
 sargam listen hello.wav                               # prints recovered source
 sargam listen hello.wav --run                         # recovers and runs
 sargam compose examples/hello.sasm --raag yaman -o hello_yaman.sargam
-sargam bf     examples/hello.bf --raag bhairav -o hello_bf.sargam
+sargam bf     examples/bf_hello.bf --raag bhairav -o hello_bf.sargam
 ```
 
 ## Definition of done for any feature
