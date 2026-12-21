@@ -13,3 +13,5 @@ dist/
 # Recording kit: generated files to play, and personal recordings
 recordings/to_play/
 recordings/mine/
+# The one demo clip the website plays (under 1 MB; see SPEC decision 36).
+!docs/assets/hello_bhupali.wav
