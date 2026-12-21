@@ -191,12 +191,14 @@ hanoi(4, 0, 2, 1)</code></pre>
   <div>
     <h3>Install it, and run the tests</h3>
     <div class="tags"><span class="tag functionality">Functionality</span><span class="tag quality">Code quality</span></div>
-    <p>The one step that needs a clone. Python 3.11 or newer; the only runtime dependency is numpy, and
-      the tests need pytest. Every command on this page then works as shown.</p>
-    {{run: git clone https://github.com/theseriouscoder123/code_olympics_2026.git ;; cd code_olympics_2026 ;; make install ;; make test}}
-    <p class="small muted">No <code>make</code> (plain Windows)? <code>pip install -e ".[dev]"</code>, then
-      <code>python -m pytest -q</code>. About 1,800 tests run in about a minute; <code>make test-all</code>
-      adds the slow audio robustness tests, and <code>make roundtrip</code> plays and hears every example.</p>
+    <p>The one step that needs a clone: Python 3.11 or newer, and git. Four lines, in a virtual
+      environment so nothing is installed outside the project folder (delete <code>.venv</code> to undo).
+      Every command on this page then works as shown, in that terminal.</p>
+    {{run: git clone https://github.com/theseriouscoder123/code_olympics_2026.git ;; cd code_olympics_2026 ;; python3 -m venv .venv && source .venv/bin/activate ;; pip install -e ".[dev]" ;; python -m pytest -q}}
+    <p class="small muted">On Windows, the second line is <code>py -m venv .venv</code> then
+      <code>.venv\Scripts\activate</code>. About 1,800 tests run in about a minute. With
+      <code>make</code>: <code>make test-all</code> adds the slow audio robustness tests, and
+      <code>make roundtrip</code> plays and hears every example.</p>
   </div>
 </section>
 

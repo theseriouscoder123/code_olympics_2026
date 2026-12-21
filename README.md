@@ -45,7 +45,7 @@ New to Indian classical music? Read **[The music behind Sargam](https://theserio
 for programmers, with buttons that play each idea (what a raga is, the notes, besur), and after each
 one what Sargam does with it.
 
-1. `make install && make test` (or `pip install -e ".[dev]"` and `python -m pytest -q`).
+1. Install in a virtual environment and run the tests: the four lines under [Quick start](#quick-start).
 2. `sargam verify examples/hello_bhupali.sargam`: plays a program, listens to the audio, rebuilds the
    source byte for byte and runs both.
 3. `sargam check examples/errors/typo.sargam`: a wrong note in a raga is a compile error, with a caret and
@@ -75,16 +75,19 @@ itself (no install), each with the same step as a terminal command and the part 
 
 ## Quick start
 
-Needs Python 3.11+ (the only runtime dependency is numpy).
+Needs Python 3.11+ and git. The only runtime dependency is numpy, installed for you.
 
 ```bash
 git clone https://github.com/theseriouscoder123/code_olympics_2026.git && cd code_olympics_2026
-make install          # pip install -e ".[dev]"
-make test             # about 1,800 tests, ~1 minute
-make roundtrip        # every example: play -> listen -> byte-identical source -> same output
+python3 -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scripts\activate
+pip install -e ".[dev]"                               # numpy, pytest, and the `sargam` command
+python -m pytest -q                                   # about 1,800 tests, ~1 minute
 ```
 
-No `make` (e.g. plain Windows)? Use `pip install -e ".[dev]"` and `python -m pytest -q`.
+The virtual environment keeps everything inside the project folder (delete `.venv` to undo), and
+avoids the "externally-managed-environment" refusal of recent macOS and Linux Pythons. Every
+`sargam` command below then works in that terminal. With `make`: `make install`, `make test`, and
+`make roundtrip` (every example: play → listen → byte-identical source → same output).
 
 Then try:
 
