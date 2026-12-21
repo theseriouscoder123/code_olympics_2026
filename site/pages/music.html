@@ -1,0 +1,253 @@
+<div class="doc">
+<nav class="toc" aria-label="On this page">
+  <b>The music</b>
+  <ol>
+    <li><a href="#why">Why read this</a></li>
+    <li><a href="#sa">Sa and the drone</a></li>
+    <li><a href="#swaras">The twelve notes</a></li>
+    <li><a href="#saptak">Three octaves</a></li>
+    <li><a href="#raga">What a raga is</a></li>
+    <li><a href="#aaroh">Going up, coming down</a></li>
+    <li><a href="#vakra">Zig-zag ragas</a></li>
+    <li><a href="#besur">Besur</a></li>
+    <li><a href="#chalan">A raga's signature</a></li>
+    <li><a href="#samay">An hour for every raga</a></li>
+    <li><a href="#ornament">Glides and shakes</a></li>
+    <li><a href="#taal">Rhythm: taal</a></li>
+    <li><a href="#bandish">Bandish</a></li>
+    <li><a href="#simplified">What Sargam simplifies</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</nav>
+<article>
+<p class="eyebrow">For programmers · about ten minutes · no music theory needed</p>
+<h1>The music behind Sargam</h1>
+<p class="lead">Everything you need to know about Indian classical music to judge, read and write Sargam:
+  the notes, what a raga is, and why its rules make a good grammar. Press the blue buttons to hear each
+  idea; they play in the page, over a drone.</p>
+
+<h2 id="why">Why read this</h2>
+<p>Sargam's claim is that a raga's rules are already a grammar, so a programming language can borrow
+  them whole: a wrong note is a syntax error, and a melody is a program. That claim is only as
+  interesting as the music is real. This page explains the music, and after each idea says, in a green
+  box, what Sargam does with it.</p>
+
+<h2 id="sa">Sa, and the drone under everything</h2>
+<p>Indian classical music is built around one home note, <strong>Sa</strong> (<span class="deva"
+  lang="hi">सा</span>). There is no fixed pitch for it: the performer chooses Sa to suit their voice or
+  instrument, and every other note is heard relative to it. To keep Sa in everyone's ears, a
+  <strong>tanpura</strong> (<span class="deva" lang="hi">तानपुरा</span>), a long-necked string instrument,
+  plays a drone of Sa and Pa for the whole performance. Melody is always heard against it.</p>
+<p>{{hear: Sa, over the drone | S}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>The header line <code>sa C#4</code> chooses the pitch of Sa, and <code>play</code> puts a tanpura
+    drone on the right channel. Because every note is relative to Sa, and instructions come from the
+    steps between notes, a program means the same thing in any key.</p>
+</div>
+
+<h2 id="swaras">The twelve notes (<span class="deva" lang="hi">स्वर</span>)</h2>
+<p>The seven notes of the scale are <strong>Sa Re Ga Ma Pa Dha Ni</strong>, the way Western music says
+  do re mi fa sol la ti. These are the <em>swaras</em>, and singing their names is called
+  <em>sargam</em>, which is where the language gets its name.</p>
+<p>{{hear: The seven natural notes | S R G m P D N S'}}</p>
+<p>Five of them also have a second form. Re, Ga, Dha and Ni can be <strong>komal</strong> (<span
+  class="deva" lang="hi">कोमल</span>, "soft": a semitone lower), and Ma can be <strong>tivra</strong>
+  (<span class="deva" lang="hi">तीव्र</span>, "sharp": a semitone higher). Sa and Pa never change. That gives
+  twelve notes, the same twelve as the keys of a piano octave.</p>
+<p>{{hear: All twelve | S r R g G m M P d D n N S'}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Each note is one letter. Uppercase is the natural (<em>shuddha</em>) note; lowercase is komal;
+    <code>M</code> is tivra Ma, so <code>m</code> is the natural Ma.</p>
+</div>
+{{notes_table}}
+
+<h2 id="saptak">Three octaves (<span class="deva" lang="hi">सप्तक</span>)</h2>
+<p>A singer uses about three octaves: the low <em>mandra</em>, the middle <em>madhya</em> and the high
+  <em>taar</em>. In written sargam a dot below a note marks the low octave and a dot above it the high
+  one.</p>
+<p>{{hear: Sa in each octave | .S S S'}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>A dot <em>before</em> a note means the low octave and a quote after it the high one:
+    <code>.D</code> is the Dha below Sa, <code>S'</code> the Sa above. Programs can use all three.</p>
+</div>
+
+<h2 id="raga">What a raga is (<span class="deva" lang="hi">राग</span>)</h2>
+<p>A raga is often described as a scale, but it is more than that: it is a set of notes <em>plus rules
+  for moving between them</em>, plus characteristic phrases, a mood and a time of day. Two ragas can use
+  exactly the same notes and still sound different, because they move differently. A musician improvises
+  for an hour inside one raga without breaking its rules, and a trained listener hears immediately when
+  a rule is broken.</p>
+<p>Every raga uses at least five notes. <strong>Bhupali</strong> uses five, Sa Re Ga Pa Dha: bright and
+  open (on a piano from C: C D E G A). <strong>Malkauns</strong> also uses five, but different ones, Sa,
+  komal Ga, Ma, komal Dha and komal Ni: deep and grave. Same number of notes, a different world.</p>
+<p>{{hear: Bhupali | S R G P D S'}}</p>
+<p>{{hear: Malkauns | S g m d n S'}}</p>
+<p>Ragas with all seven notes choose which form of each to use. <strong>Yaman</strong>, an evening raga,
+  takes tivra Ma; <strong>Bhairav</strong>, a dawn raga, takes komal Re and komal Dha.</p>
+<p>{{hear: Yaman | S R G M P D N S'}}</p>
+<p>{{hear: Bhairav | S r G m P d N S'}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Every program begins <code>raag NAME</code>, and that raga is its grammar. Sargam has six built in;
+    each is described on the <a href="ragas.html">ragas page</a>. A raga is data, a few lines in
+    <code>sargam/ragas.toml</code>, so you can add your own.</p>
+</div>
+
+<h2 id="aaroh">Going up and coming down: aaroh and avroh</h2>
+<p>Many ragas use different notes going up than coming down. The ascent is the <strong>aaroh</strong>
+  (<span class="deva" lang="hi">आरोह</span>) and the descent the <strong>avroh</strong> (<span class="deva"
+  lang="hi">अवरोह</span>). <strong>Khamaj</strong> skips Re on the way up, and comes down through komal
+  Ni instead of the natural Ni it climbs through:</p>
+<p>{{hear: Khamaj going up | S G m P D N S'}}</p>
+<p>{{hear: Khamaj coming down | S' n D P m G R S}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Direction is part of the grammar. In Khamaj, <code>S R</code> is besur (Re is not used going up),
+    but <code>G R S</code> is not. The error says so: "reach it from above, or start a new phrase".</p>
+</div>
+
+<h2 id="vakra">Zig-zag ragas: vakra</h2>
+<p>Some ragas will not climb straight. A <strong>vakra</strong> (<span class="deva" lang="hi">वक्र</span>,
+  "crooked") raga has moves it forbids, so the melody must turn back before it continues. <strong>Gaud
+  Sarang</strong>, an afternoon raga, zig-zags on its way up: Sa Ga Re Ma Ga Pa Ma Dha Pa Sa.</p>
+<p>{{hear: Gaud Sarang's zig-zag ascent | S G R m G P M D P S'}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Gaud Sarang forbids climbing straight from Ga to Ma and from Pa to Dha. <code>S R G m</code> is
+    besur; <code>S G R m</code>, which dips first, is not. This is the rule that most surprises
+    programmers: whether a note is legal depends on where the melody came from.</p>
+</div>
+
+<h2 id="besur">Besur: a wrong note</h2>
+<p><strong>Besur</strong> (<span class="deva" lang="hi">बेसुर</span>, "without tune") is what a musician
+  calls a note out of place: off pitch, or simply not in the raga. A note the raga leaves out is
+  <strong>varjit</strong> (<span class="deva" lang="hi">वर्जित</span>, "forbidden"). Bhupali has no Ma at
+  all, so a Ma in Bhupali is besur, and you can hear it:</p>
+<p>{{hear: Bhupali, correct | S R G P D}}</p>
+<p>{{hear: Bhupali with a tivra Ma in it | S R G M P D}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Besur is a syntax error, reported with the line, the column, a caret under the note and the
+    nearest notes that are allowed. Sargam also treats a leap of more than four scale degrees inside one
+    phrase as besur: a singer would breathe and start a new phrase.</p>
+</div>
+{{run: sargam check examples/errors/besur.sargam}}
+
+<h2 id="chalan">A raga's signature: chalan and pakad</h2>
+<p>Ragas are recognised by their phrases more than their notes. The <strong>chalan</strong> (<span
+  class="deva" lang="hi">चलन</span>, "gait") is the raga's typical way of moving, and the
+  <strong>pakad</strong> (<span class="deva" lang="hi">पकड़</span>, "grip") a short phrase by which a
+  listener catches which raga it is. A performance establishes the raga before anything else happens.</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Every recording opens with the raga's chalan, from Sa to the Sa above, before the program starts.
+    That is how <code>sargam listen</code> learns the raga, the pitch of Sa and the tempo from the audio
+    alone. Each raga's opening phrase must therefore be unique, and the raga loader checks that it
+    is.</p>
+</div>
+
+<h2 id="samay">An hour for every raga</h2>
+<p>Tradition assigns each raga a time: Bhairav at dawn, Gaud Sarang in the afternoon, Bhupali and Yaman
+  in the evening, Malkauns late at night. From the sixteenth to the nineteenth century, painters in
+  Rajasthan, the Deccan and the hills made <strong>Ragamala</strong> (<span class="deva" lang="hi">रागमाला</span>,
+  "garland of ragas") paintings: each raga shown as a scene, often a figure under an arch, at its hour
+  and in its mood.</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>The time changes nothing in the language, but this website is designed after Ragamala folios: on
+    the <a href="ragas.html">ragas page</a> each raga is painted under its arch at its own hour, read
+    from its definition.</p>
+</div>
+
+<h2 id="ornament">Glides and shakes: meend and gamak</h2>
+<p>Indian melody rarely jumps cleanly from note to note. A <strong>meend</strong> (<span class="deva"
+  lang="hi">मींड</span>) is a smooth glide from one note to another; a <strong>gamak</strong> (<span
+  class="deva" lang="hi">गमक</span>) is a heavy oscillation around a note. Both are central to how a raga
+  sounds.</p>
+<p>{{hear: Stepped | S R G P G}}</p>
+<p>{{hear: With meend | S R G P G | glide}}</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p><code>sargam play --meend</code> glides into each note, and the listener still recovers the exact
+    program. Gamak is not modelled.</p>
+</div>
+
+<h2 id="taal">Rhythm: taal</h2>
+<p>A <strong>taal</strong> (<span class="deva" lang="hi">ताल</span>) is a rhythmic cycle, played on the
+  tabla. Each beat is a <em>matra</em>; the cycle is grouped into sections, and each stroke has a spoken
+  name, a <em>bol</em> (dha, dhin, na, tin). The first beat of the cycle is <strong>sam</strong>, where
+  musicians meet; one section, the <strong>khali</strong> ("empty"), drops the bass drum, so a listener
+  can tell where in the cycle they are. Teentaal, the most common, has sixteen matras in four sections.
+  A performance often ends with a <strong>tihai</strong>: a phrase played three times so that its last
+  note lands exactly on sam.</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>A header line like <code>taal teentaal</code> adds a tabla cycle under the performance (teentaal,
+    jhaptaal, rupak, keherwa and dadra are built in), and <code>check</code> warns if the program will
+    not end on sam. <code>sargam seal</code> ends a program with a tihai that carries a checksum of every
+    note: the listener refuses a damaged recording instead of running a different program. See
+    <a href="how-it-works.html#tihai">how it works</a>.</p>
+</div>
+
+<h2 id="bandish">Bandish: a composition</h2>
+<p>A <strong>bandish</strong> (<span class="deva" lang="hi">बंदिश</span>, "binding") is a fixed composition
+  in a raga and a taal, which a performer learns, sings, and then improvises around.</p>
+<div class="callout insargam">
+  <h4>In Sargam</h4>
+  <p>Bandish is the name of Sargam's higher-level language, with functions, recursion and arrays. Its
+    compiler turns a program into a composition in any raga: Towers of Hanoi, FizzBuzz and a Brainfuck
+    interpreter are all written in it. See the <a href="reference.html#bandish">reference</a>.</p>
+</div>
+
+<h2 id="simplified">What Sargam simplifies, honestly</h2>
+<ul>
+  <li><strong>Tuning.</strong> Indian music distinguishes finer intervals than twelve (<em>shruti</em>)
+    and tunes by ear; Sargam plays and hears twelve equal-tempered notes.</li>
+  <li><strong>The rules of a raga.</strong> Sargam models a raga's notes, its ascending and descending
+    forms, its forbidden straight moves and a leap limit. It does not model which notes are emphasised
+    (<em>vadi</em> and <em>samvadi</em>), the characteristic phrases (<em>pakad</em>) as a requirement,
+    or gamak.</li>
+  <li><strong>Melody as code.</strong> A real raga performance is improvised for beauty; a Sargam program
+    is a melody chosen for what it computes. It is always in the raga, but it is not always beautiful.</li>
+</ul>
+<p>Every program is, all the same, a melody a musician could sing, and the language never accepts a note
+  the raga forbids.</p>
+
+<h2 id="glossary">Glossary</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Word</th><th></th><th>Meaning</th><th>In Sargam</th></tr></thead>
+  <tbody>
+    <tr><td>Sa</td><td class="deva" lang="hi">सा</td><td>the home note, the tonic</td><td><code>S</code>; its pitch is set by <code>sa C#4</code></td></tr>
+    <tr><td>swara</td><td class="deva" lang="hi">स्वर</td><td>a note</td><td>one letter each: <code>S r R g G m M P d D n N</code></td></tr>
+    <tr><td>sargam</td><td class="deva" lang="hi">सरगम</td><td>singing the notes by name; solfège</td><td>the language</td></tr>
+    <tr><td>shuddha</td><td class="deva" lang="hi">शुद्ध</td><td>natural form of a note</td><td>uppercase</td></tr>
+    <tr><td>komal</td><td class="deva" lang="hi">कोमल</td><td>flat: a semitone lower</td><td>lowercase <code>r g d n</code></td></tr>
+    <tr><td>tivra</td><td class="deva" lang="hi">तीव्र</td><td>sharp: a semitone higher (Ma only)</td><td><code>M</code></td></tr>
+    <tr><td>saptak</td><td class="deva" lang="hi">सप्तक</td><td>an octave: mandra (low), madhya, taar (high)</td><td><code>.S</code>, <code>S</code>, <code>S'</code></td></tr>
+    <tr><td>tanpura</td><td class="deva" lang="hi">तानपुरा</td><td>the drone instrument</td><td>the right channel of every recording</td></tr>
+    <tr><td>raga</td><td class="deva" lang="hi">राग</td><td>notes, rules of movement, phrases, mood</td><td>the grammar; <code>raag NAME</code></td></tr>
+    <tr><td>aaroh</td><td class="deva" lang="hi">आरोह</td><td>the notes used going up</td><td>checked on every rising step</td></tr>
+    <tr><td>avroh</td><td class="deva" lang="hi">अवरोह</td><td>the notes used coming down</td><td>checked on every falling step</td></tr>
+    <tr><td>vakra</td><td class="deva" lang="hi">वक्र</td><td>"crooked": a raga that forbids some straight moves</td><td>Gaud Sarang's rules</td></tr>
+    <tr><td>varjit</td><td class="deva" lang="hi">वर्जित</td><td>a note the raga leaves out</td><td>besur</td></tr>
+    <tr><td>besur</td><td class="deva" lang="hi">बेसुर</td><td>out of tune, a wrong note</td><td>a syntax error</td></tr>
+    <tr><td>chalan</td><td class="deva" lang="hi">चलन</td><td>a raga's typical movement</td><td>the opening phrase of every recording</td></tr>
+    <tr><td>pakad</td><td class="deva" lang="hi">पकड़</td><td>a phrase that identifies the raga</td><td>not enforced</td></tr>
+    <tr><td>meend</td><td class="deva" lang="hi">मींड</td><td>a glide between notes</td><td><code>play --meend</code></td></tr>
+    <tr><td>gamak</td><td class="deva" lang="hi">गमक</td><td>a heavy oscillation on a note</td><td>not modelled</td></tr>
+    <tr><td>taal</td><td class="deva" lang="hi">ताल</td><td>a rhythmic cycle</td><td><code>taal teentaal</code></td></tr>
+    <tr><td>matra</td><td class="deva" lang="hi">मात्रा</td><td>one beat of a taal</td><td>one note's length</td></tr>
+    <tr><td>sam</td><td class="deva" lang="hi">सम</td><td>the first beat of the cycle</td><td><code>check</code> warns if a program misses it</td></tr>
+    <tr><td>tihai</td><td class="deva" lang="hi">तिहाई</td><td>a phrase three times, landing on sam</td><td><code>sargam seal</code>: a checksum</td></tr>
+    <tr><td>bandish</td><td class="deva" lang="hi">बंदिश</td><td>a fixed composition</td><td>the higher-level language</td></tr>
+    <tr><td>Ragamala</td><td class="deva" lang="hi">रागमाला</td><td>paintings of ragas as scenes</td><td>this website's design</td></tr>
+  </tbody>
+</table></div>
+
+<p>Ready to write one? <a href="learn.html">Learn Sargam</a> takes ten minutes, or go back to the
+  <a href="judges.html">judges' walkthrough</a>.</p>
+</article>
+</div>

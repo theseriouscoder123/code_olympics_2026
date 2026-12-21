@@ -91,6 +91,18 @@ def test_walkthrough_runners_embed_their_programs():
         BUILDER.try_block("dance examples/hello_yaman.sargam")
 
 
+def test_hear_buttons_play_the_right_pitches():
+    button = BUILDER.hear("Bhupali | .D S R G P D S'")
+    assert 'data-semitones="-3 0 2 4 7 9 12"' in button and button.count('class="swara"') == 7
+    assert 'data-glide="yes"' in BUILDER.hear("glide | S R | glide")
+    with pytest.raises(AssertionError):
+        BUILDER.hear("bad | S X")
+    primer = (DOCS / "music.html").read_text(encoding="utf-8")
+    assert primer.count("button class") >= 15 and 'href="music.html"' in (
+        DOCS / "judges.html"
+    ).read_text(encoding="utf-8")
+
+
 def test_consoles_show_real_output():
     block = BUILDER.console("sargam check examples/errors/besur.sargam ;; make test")
     assert "besur: &#x27;M&#x27; (tivra Ma) is not in Raag Bhupali" in block

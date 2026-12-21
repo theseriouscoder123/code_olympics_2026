@@ -4,7 +4,7 @@
 
 **Code Olympics Winter Championship 2026 · Freestyle lane**
 
-**[Website](https://theseriouscoder123.github.io/code_olympics_2026/)** · **[Judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** · **[Try it in your browser](https://theseriouscoder123.github.io/code_olympics_2026/playground/)** (no install)
+**[Website](https://theseriouscoder123.github.io/code_olympics_2026/)** · **[Judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** · **[The music, for programmers](https://theseriouscoder123.github.io/code_olympics_2026/music.html)** · **[Try it in your browser](https://theseriouscoder123.github.io/code_olympics_2026/playground/)** (no install)
 
 ```console
 $ sargam play examples/hello_yaman.sargam -o hello.wav     # the program, performed
@@ -110,7 +110,8 @@ It needs an internet connection the first time, to fetch Pyodide and numpy (abou
 CDN. It is published with GitHub Pages from `docs/`: **https://theseriouscoder123.github.io/code_olympics_2026/playground/**
 
 The playground is part of the [project website](https://theseriouscoder123.github.io/code_olympics_2026/): a home page whose demo lights up each note as
-the recording plays, the judges' walkthrough (every step runs in the page), a tutorial, the language reference, how the audio works
+the recording plays, the judges' walkthrough (every step runs in the page), a primer on the music
+for programmers (ragas, notes and rhythm, with buttons that play each idea), a tutorial, the language reference, how the audio works
 (with the measured robustness report), the ragas, and every example. `make site` rebuilds it from
 `site/` with `tools/build_site.py`, which takes every table, raga card and terminal session from the
 package itself, so the website cannot drift from the code.

@@ -48,6 +48,7 @@ DEMO_RATE = 16_000  # mono at 16 kHz keeps the clip under 1 MB, and `listen` sti
 PAGES = [
     ("index.html", "index.html", "Sargam: every program is a raga", "Home"),
     ("judges.html", "judges.html", "Judges' walkthrough · Sargam", "Judges"),
+    ("music.html", "music.html", "The music behind Sargam · Sargam", "Music"),
     ("learn.html", "learn.html", "Learn Sargam", "Learn"),
     ("reference.html", "reference.html", "Language reference · Sargam", "Reference"),
     ("how.html", "how-it-works.html", "How it works · Sargam", "How it works"),
@@ -670,6 +671,26 @@ def _run_cli(command: str) -> str:
 # ---------------------------------------------------------------------------------------------
 
 
+def hear(spec: str) -> str:
+    """A button that plays notes in the page (site/site.js has the player): 'LABEL | S R G P D S''
+    [| glide]'. Notes are Sargam tokens with octave marks, read with the package's own table."""
+    label, notes, *style = (part.strip() for part in spec.split("|"))
+    pitch = {token: pc for pc, token in SWARA_TOKENS.items()}
+    semitones, beads = [], []
+    for token in notes.split():
+        octave = token.count("'") - token.count(".")
+        name = token.strip(".'")
+        assert name in pitch, f"unknown note {token!r} in {{{{hear: {spec}}}}}"
+        semitones.append(str(pitch[name] + 12 * octave))
+        beads.append(f'<span class="swara">{esc(token)}</span>')
+    glide = ' data-glide="yes"' if style == ["glide"] else ""
+    return (
+        f'<span class="listen"><button class="btn small lapis hear" type="button" '
+        f'data-semitones="{" ".join(semitones)}"{glide}>▶ {esc(label)}</button> '
+        f'<span class="beads">{"".join(beads)}</span></span>'
+    )
+
+
 def generators() -> dict[str, Callable[[], str]]:
     return {
         "demo": demo_block,
@@ -704,6 +725,8 @@ def render_page(template: str, output: str, title: str, label: str | None, made:
             return console(key[4:].strip())
         if key.startswith("try:"):
             return try_block(key[4:].strip())
+        if key.startswith("hear:"):
+            return hear(key[5:].strip())
         if key.startswith("terminal:"):
             return terminal(key[9:].strip())
         if key == "root":

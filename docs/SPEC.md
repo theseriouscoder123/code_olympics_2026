@@ -616,4 +616,6 @@ Recorded here as they are made; they override anything above that disagrees.
     folded beneath. Explain in the browser is drawn, not printed: `explain.walkthrough` gives a card
     per phrase (notes, steps, instruction, a plain-English meaning, loop depth) and the run replayed
     step by step (the stack's top and what each step printed, capped at 5,000 steps), sent to the
-    page as JSON by `web.explain_data`.
+    page as JSON by `web.explain_data`. A music primer (`music.html`) explains, for judges new to Indian
+    music, each idea the language borrows and what Sargam does with it; its examples play in the page
+    (Web Audio, Sa = C#4 over a Sa-Pa drone), with pitches computed from the package's note table.
