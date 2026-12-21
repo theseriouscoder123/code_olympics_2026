@@ -471,4 +471,12 @@ def _may_return(statement: Node) -> bool:
 
 def compile_bandish(text: str) -> str:
     """Compile .bandish source to .sasm text (which `sargam compose` turns into a raga)."""
-    return _Compiler(parse(text)).compile()
+    try:
+        return _Compiler(parse(text)).compile()
+    except RecursionError:
+        # Parser and compiler recurse once per nesting level; Python's stack runs out long before
+        # any program a person would write, so report it instead of crashing.
+        raise CompileError(
+            "the program nests too deeply to compile",
+            hint="flatten deeply nested brackets, ifs or loops (about 150 levels always compile)",
+        ) from None

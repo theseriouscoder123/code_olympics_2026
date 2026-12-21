@@ -18,7 +18,7 @@ def test_ragas_lists_all(capsys):
 
 def test_check_ok(tmp_path, capsys):
     assert main(["check", write(tmp_path, "raag bhupali\n---\nS R G ,\n")]) == 0
-    assert "1 phrases" in capsys.readouterr().out
+    assert "ok: 1 phrase in" in capsys.readouterr().out
 
 
 def test_check_reports_error_with_caret(tmp_path, capsys):
@@ -140,3 +140,32 @@ def test_stdin_unicode_is_read(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO("स".encode())))
     assert main(["run", path]) == 0
     assert capsys.readouterr().out == str(ord("स"))
+
+
+def test_a_folder_is_clean_error(tmp_path, capsys):
+    assert main(["run", str(tmp_path)]) == 1
+    assert "is a folder, not a file" in capsys.readouterr().err
+
+
+def test_a_byte_order_mark_is_ignored(tmp_path, capsys):
+    # Windows Notepad can save UTF-8 with a BOM; the program must still read as written.
+    src = tmp_path / "bom.sargam"
+    src.write_bytes("\ufeffraag bhupali\n---\nS R G D G ,\n".encode("utf-8"))
+    assert main(["check", str(src)]) == 0
+    assert "ok: 1 phrase in Raag Bhupali" in capsys.readouterr().out
+
+
+def test_deep_nesting_is_clean_error(tmp_path, capsys):
+    src = tmp_path / "deep.bandish"
+    src.write_text("let x = " + "(" * 5000 + "1" + ")" * 5000 + "\n", encoding="utf-8")
+    assert main(["compose", str(src), "--raag", "yaman"]) == 1
+    err = capsys.readouterr().err
+    assert "nests too deeply" in err and "Traceback" not in err
+
+
+def test_hours_of_audio_are_refused_before_rendering(tmp_path, capsys):
+    src = tmp_path / "long.sargam"
+    src.write_text("raag bhupali\n---\n" + "S R G P D ,\n" * 20_000, encoding="utf-8")
+    assert main(["play", str(src), "-o", str(tmp_path / "long.wav")]) == 1
+    assert "would play for about 6.7 hours" in capsys.readouterr().err
+    assert not (tmp_path / "long.wav").exists()

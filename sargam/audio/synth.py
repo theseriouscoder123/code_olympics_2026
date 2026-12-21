@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from sargam.errors import AudioError
 from sargam.lexer import Program
 from sargam.pitch import midi_to_hz, parse_note_name
 from sargam.taal import matra_positions, rest_matras
@@ -46,6 +47,10 @@ MEEND_SEMITONES = 4  # glide between notes at most this far apart; larger leaps 
 MEEND_SHARE = 0.35  # the glide takes this share of the note it arrives at
 
 # Harmonium-like timbre: a strong fundamental (keeps pitch detection unambiguous), reedy partials.
+# A performance longer than this is refused before any audio is allocated: an hour of stereo float
+# audio is already about 2.5 GB while rendering, and nobody can listen to more.
+MAX_SECONDS = 3600
+
 HARMONICS = (1.0, 0.55, 0.35, 0.22, 0.14, 0.08)
 
 
@@ -70,6 +75,7 @@ def render(
     sa_midi = parse_note_name(header.sa)
     assert sa_midi is not None  # the lexer only accepts valid tonics
     note_len = int(round(header.tempo * sample_rate))
+    _check_length(program)
 
     pieces = [_silence(LEAD_IN, sample_rate)]
     pieces += [
@@ -104,6 +110,20 @@ def render(
         )
     stereo = np.stack([melody, accompaniment], axis=1)
     return np.round(np.clip(stereo, -1.0, 1.0) * 32767).astype(np.int16), sample_rate
+
+
+def _check_length(program: Program) -> None:
+    """Refuse a performance too long to render, with its length, instead of exhausting memory."""
+    tempo = program.header.tempo
+    rest = rest_matras(tempo) * tempo if program.header.taal else PHRASE_REST
+    notes = sum(len(phrase.notes) for phrase in program.phrases)
+    seconds = notes * tempo + len(program.phrases) * rest
+    if seconds > MAX_SECONDS:
+        raise AudioError(
+            f"this program would play for about {seconds / 3600:.1f} hours; "
+            f"Sargam renders at most {MAX_SECONDS // 60} minutes of audio",
+            hint="run it with 'sargam run' instead, or lower the tempo (seconds per note)",
+        )
 
 
 def _phrase_audio(

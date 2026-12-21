@@ -51,10 +51,13 @@ SOURCE = "a .sargam source file"
 def read_source(path: str) -> str:
     """Read a text file, turning OS-level failures into friendly Sargam errors."""
     file = Path(path)
+    if file.is_dir():
+        raise SargamError(f"'{path}' is a folder, not a file")
     if not file.is_file():
         raise SargamError(f"cannot find file '{path}'")
     try:
-        return file.read_text(encoding="utf-8")
+        # utf-8-sig drops the byte-order mark some Windows editors (e.g. Notepad) put at the start.
+        return file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise SargamError(f"'{path}' is not a UTF-8 text file") from None
     except OSError as err:
@@ -715,7 +718,7 @@ def _source_for_error(args: argparse.Namespace) -> str | None:
     if path is None:
         return None
     try:
-        return Path(path).read_text(encoding="utf-8")
+        return Path(path).read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         return None
 

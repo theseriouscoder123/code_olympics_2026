@@ -51,9 +51,8 @@ def check(text: str, name: str = NAME) -> Result:
         return Result(False, "", (messages + "\n\n" + summary).strip())
     program = parse(text)
     note = f", {_count(warnings, 'warning')}" if warnings else ""
-    output = (
-        f"ok: {len(program.phrases)} phrases in {program.header.raga.title}, no besur notes{note}"
-    )
+    phrases = _count(len(program.phrases), "phrase")
+    output = f"ok: {phrases} in {program.header.raga.title}, no besur notes{note}"
     found = read_seal(program)
     if found is not None:
         output += "\n" + found.describe()

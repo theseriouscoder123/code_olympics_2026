@@ -274,7 +274,7 @@ def register_file(path: str) -> list[str]:
     """
     file = Path(path)
     try:
-        text = file.read_text(encoding="utf-8")
+        text = file.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         raise SargamError(f"cannot read raga file '{path}'") from None
     added = load_ragas(text, file.name)
