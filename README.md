@@ -49,8 +49,8 @@ It exists because nobody asked for it, and because "a wrong note is a bug" turne
 4. `sargam run examples/hanoi_bhupali.sargam`: real programs, written in Bandish and compiled to ragas.
 5. Open the [browser playground](https://theseriouscoder123.github.io/code_olympics_2026/playground/): no install at all.
 
-Or follow the **[judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** on the website: twelve steps, each with the CLI's
-real output and the part of the rubric it shows.
+Or follow the **[judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** on the website: twelve steps that run in the page
+itself (no install), each with the same step as a terminal command and the part of the rubric it shows.
 
 ### Contents
 
@@ -110,7 +110,7 @@ It needs an internet connection the first time, to fetch Pyodide and numpy (abou
 CDN. It is published with GitHub Pages from `docs/`: **https://theseriouscoder123.github.io/code_olympics_2026/playground/**
 
 The playground is part of the [project website](https://theseriouscoder123.github.io/code_olympics_2026/): a home page whose demo lights up each note as
-the recording plays, the judges' walkthrough, a tutorial, the language reference, how the audio works
+the recording plays, the judges' walkthrough (every step runs in the page), a tutorial, the language reference, how the audio works
 (with the measured robustness report), the ragas, and every example. `make site` rebuilds it from
 `site/` with `tools/build_site.py`, which takes every table, raga card and terminal session from the
 package itself, so the website cannot drift from the code.

@@ -26,6 +26,7 @@ import numpy as np
 
 from sargam.audio.transcribe import Segment
 from sargam.decoder import Instruction, Op
+from sargam.explain import KINDS as FAMILIES
 from sargam.lexer import Program
 from sargam.performance import TimedNote, Timeline, timeline
 from sargam.pitch import parse_note_name
@@ -38,13 +39,16 @@ LEFT = 44  # room for the staff labels
 NOTE_TOP_PAD, INSTRUCTION_BAND = 14, 22
 SPECTRUM_FLOOR_DB = -60.0
 
+COLOURS = {
+    "stack": "#3b6fb6",
+    "arithmetic": "#2f8f5b",
+    "control": "#8a4fbf",
+    "memory": "#1f8a99",
+    "input/output": "#c4512f",
+    "rest (nop)": "#8c8c8c",
+}
 KINDS: dict[str, tuple[str, set[Op]]] = {
-    "stack": ("#3b6fb6", {Op.PUSH, Op.POP, Op.DUP, Op.SWAP, Op.OVER}),
-    "arithmetic": ("#2f8f5b", {Op.ADD, Op.SUB, Op.MUL, Op.DIV, Op.MOD}),
-    "control": ("#8a4fbf", {Op.LOOP, Op.END, Op.FN, Op.CALL, Op.RET}),
-    "memory": ("#1f8a99", {Op.STORE, Op.LOAD}),
-    "input/output": ("#c4512f", {Op.OUTC, Op.OUTN, Op.READ}),
-    "rest (nop)": ("#8c8c8c", {Op.NOP}),
+    kind: (COLOURS[kind], ops) for kind, ops in FAMILIES.items()
 }
 PRELUDE_COLOUR = "#b08a2e"
 

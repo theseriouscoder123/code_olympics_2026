@@ -611,3 +611,9 @@ Recorded here as they are made; they override anything above that disagrees.
     `performance.timeline` and each printed character from stepping the VM. `tests/test_site.py`
     checks links, completeness and the demo; a slow test checks the site is up to date. The playground
     now bundles every example and its input, and opens one with `?example=NAME`.
+    The judges' walkthrough is browser-first: each step runs in the page (`site/sargam.js` loads the
+    package on Pyodide on the first press, and the playground shares it), with the terminal command
+    folded beneath. Explain in the browser is drawn, not printed: `explain.walkthrough` gives a card
+    per phrase (notes, steps, instruction, a plain-English meaning, loop depth) and the run replayed
+    step by step (the stack's top and what each step printed, capped at 5,000 steps), sent to the
+    page as JSON by `web.explain_data`.

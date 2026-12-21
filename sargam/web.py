@@ -8,8 +8,9 @@ exactly as the CLI prints it; nothing here raises one to the page.
 
 from __future__ import annotations
 
+import json
 import tempfile
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,9 @@ from sargam.audio.transcribe import detect_phrases, transcribe_text
 from sargam.audio.wavfile import read_wav, write_wav
 from sargam.decoder import Op, decode, diagnose
 from sargam.errors import SargamError, SargamWarning
-from sargam.explain import listing
+from sargam.disasm import convert as convert_program
+from sargam.explain import listing, walkthrough
+from sargam.ragas import get_raga
 from sargam.lexer import parse
 from sargam.score import Recording, score_html
 from sargam.tihai import read_seal
@@ -73,6 +76,28 @@ def explain(text: str, name: str = NAME) -> Result:
     try:
         program = parse(text)
         return Result(True, listing(program, decode(program)))
+    except SargamError as err:
+        return Result(False, "", err.render(text, name))
+
+
+def explain_data(text: str, input_text: str = "", name: str = NAME) -> Result:
+    """The visual explainer's data as JSON: a card per phrase, and the run replayed step by step."""
+    try:
+        program = parse(text)
+        found = walkthrough(program, decode(program), input_text)
+        return Result(True, json.dumps(asdict(found)))
+    except SargamError as err:
+        return Result(False, "", err.render(text, name))
+
+
+def convert(text: str, raga: str, name: str = NAME) -> Result:
+    """`sargam convert`: the same program performed in another raga (same Sa and tempo)."""
+    try:
+        program = parse(text)
+        header = program.header
+        return Result(
+            True, convert_program(decode(program), get_raga(raga), header.sa, header.tempo)
+        )
     except SargamError as err:
         return Result(False, "", err.render(text, name))
 

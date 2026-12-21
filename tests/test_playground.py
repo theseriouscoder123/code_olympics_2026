@@ -1,6 +1,7 @@
 """The browser playground: its bundle is current, and the functions it calls behave like the CLI."""
 
 import importlib.util
+import json
 import zipfile
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from sargam import web
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "playground" / "index.html"
+RUNTIME = ROOT / "docs" / "assets" / "sargam.js"  # loads the package; shared with the walkthrough
 HELLO = (EXAMPLES_DIR / "hello_bhupali.sargam").read_text(encoding="utf-8")
 
 
@@ -28,12 +30,15 @@ def test_the_bundle_is_up_to_date():
 
 
 def test_the_page_loads_what_it_needs():
-    page = PAGE.read_text(encoding="utf-8")
-    assert "pyodide/v0.26.4/full/pyodide.js" in page  # pinned, so the page keeps working
-    assert 'fetch("sargam.zip")' in page
-    for name in ("check", "run", "explain", "play", "listen", "listen_samples", "score"):
-        assert f"web.{name}(" in page
+    runtime = RUNTIME.read_text(encoding="utf-8")
+    assert "pyodide/v0.26.4/full/pyodide.js" in runtime  # pinned, so the page keeps working
+    names = ("check", "run", "explain_data", "convert", "play", "listen", "listen_samples", "score")
+    for name in names:
+        assert f"web.{name}(" in runtime
         assert callable(getattr(web, name))
+    assert 'loadSargam("sargam.zip")' in PAGE.read_text(encoding="utf-8")
+    judges = (ROOT / "docs" / "judges.html").read_text(encoding="utf-8")
+    assert 'mountRunners("playground/sargam.zip")' in judges
 
 
 def test_check_run_and_explain():
@@ -76,3 +81,19 @@ def test_bad_input_never_raises():
     assert not heard.ok and heard.messages
     assert not web.listen_samples([0.0] * 4410, 44100).ok  # silence
     assert not web.score("raag bhupali\n---\nS m ,\n").ok
+    assert not web.explain_data("raag bhupali\n---\nS m ,\n").ok
+    assert "unknown raga" in web.convert(HELLO, "nowhere").messages
+
+
+def test_explain_data_is_json_for_the_visual_explainer():
+    result = web.explain_data(HELLO)
+    data = json.loads(result.output)
+    assert result.ok and data["title"].startswith("Raag Bhupali")
+    assert data["cards"][0]["instruction"] == "push 72"
+    assert "".join(moment["printed"] for moment in data["moments"]) == "Hello, World!\n"
+
+
+def test_convert_gives_the_checked_in_malkauns_hello():
+    yaman = (EXAMPLES_DIR / "hello_yaman.sargam").read_text(encoding="utf-8")
+    malkauns = (EXAMPLES_DIR / "hello_malkauns.sargam").read_text(encoding="utf-8")
+    assert web.convert(yaman, "malkauns").output == malkauns

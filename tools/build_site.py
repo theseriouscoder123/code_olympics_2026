@@ -590,6 +590,67 @@ def console(spec: str) -> str:
     return '<pre class="console">' + "\n".join(body) + "</pre>"
 
 
+TRY_LABELS = {
+    "run": "Run it here",
+    "check": "Check it here",
+    "explain": "Explain it here",
+    "quine": "Run it, and compare with its source",
+    "convert": "Convert it, then run it",
+    "roundtrip": "Play it, hear it back, compare",
+}
+
+
+def try_block(spec: str) -> str:
+    """A runner that does ACTION to a program in the page itself (see site/sargam.js).
+
+    'run examples/x.sargam input=examples/x.in raag=malkauns seed=7 expect=examples/y.sargam
+    label="..."'. The program's text is embedded, editable, so a judge can change a note and try
+    again; `expect` embeds a file the result is compared with.
+    """
+    action, path, *pairs = shlex.split(spec)
+    options = dict(pair.split("=", 1) for pair in pairs)
+    assert action in TRY_LABELS, f"unknown runner action {action!r}"
+    label = options.pop("label", TRY_LABELS[action])
+    source = (ROOT / path).read_text(encoding="utf-8")
+    data = "".join(
+        f' data-{key}="{esc(options[key])}"' for key in ("raag", "seed") if key in options
+    )
+    rows = max(4, min(14, source.count("\n") + 1))
+    parts = [
+        f'<div class="try" data-action="{action}" data-name="{esc(Path(path).name)}"{data}>',
+        '  <div class="try-bar">',
+        f'    <button class="btn small try-go">▶ {esc(label)}</button>',
+        '    <span class="try-status" role="status"></span>',
+        "  </div>",
+        f'  <details class="try-source"><summary>The program, <code>{esc(path)}</code>: open it to'
+        " change a note and try again</summary>",
+        f'    <textarea class="src" spellcheck="false" rows="{rows}">{esc(source)}</textarea>',
+    ]
+    if "input" in options:
+        given = (ROOT / options["input"]).read_text(encoding="utf-8")
+        parts.append(f'    <label>Input, from <code>{esc(options["input"])}</code></label>')
+        parts.append(
+            f'    <textarea class="in" spellcheck="false" rows="2">{esc(given)}</textarea>'
+        )
+    parts.append("  </details>")
+    if "expect" in options:
+        expected = (ROOT / options["expect"]).read_text(encoding="utf-8")
+        name = f"the checked-in {Path(options['expect']).name}"
+        hidden = f'<textarea class="expected" hidden data-name="{esc(name)}">'
+        parts.append(f"  {hidden}{esc(expected)}</textarea>")
+    parts += ['  <div class="try-out"></div>', "</div>"]
+    return "\n".join(parts)
+
+
+def terminal(spec: str) -> str:
+    """The same step done in a terminal, folded away under the browser runner."""
+    return (
+        '<details class="terminal"><summary>Or in your terminal</summary>\n'
+        + console(spec)
+        + "\n</details>"
+    )
+
+
 def _run_cli(command: str) -> str:
     args = shlex.split(command)[1:]
     result = subprocess.run(
@@ -641,6 +702,10 @@ def render_page(template: str, output: str, title: str, label: str | None, made:
         key = match.group(1).strip()
         if key.startswith("run:"):
             return console(key[4:].strip())
+        if key.startswith("try:"):
+            return try_block(key[4:].strip())
+        if key.startswith("terminal:"):
+            return terminal(key[9:].strip())
         if key == "root":
             return root
         if key not in made:
@@ -670,7 +735,7 @@ def render_page(template: str, output: str, title: str, label: str | None, made:
 def _nav(current: str, root: str) -> str:
     links = []
     for _, output, _, label in PAGES:
-        if label is None or output == "index.html":
+        if label is None:
             continue
         target = "playground/" if output == "playground/index.html" else output
         here = ' aria-current="page"' if output == current else ""
@@ -691,7 +756,8 @@ def build() -> dict[Path, bytes]:
         page = render_page(template, output, title, label, made)
         files[DOCS / output] = page.encode("utf-8")
     files[DOCS / "assets" / "style.css"] = (SITE / "style.css").read_bytes().replace(b"\r\n", b"\n")
-    files[DOCS / "assets" / "site.js"] = (SITE / "site.js").read_bytes().replace(b"\r\n", b"\n")
+    for script in ("site.js", "sargam.js"):
+        files[DOCS / "assets" / script] = (SITE / script).read_bytes().replace(b"\r\n", b"\n")
     return files
 
 

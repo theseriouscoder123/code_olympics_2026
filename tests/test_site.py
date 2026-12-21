@@ -45,7 +45,7 @@ def test_every_page_links_only_to_files_that_exist(page):
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.relative_to(DOCS).as_posix())
 def test_every_page_has_the_navigation(page):
     text = page.read_text(encoding="utf-8")
-    for _, _, _, label in BUILDER.PAGES[1:]:
+    for _, _, _, label in BUILDER.PAGES:
         assert f">{label}</a>" in text
     assert "assets/style.css" in text
 
@@ -76,6 +76,19 @@ def test_demo_beads_follow_the_performance():
     assert starts == sorted(starts) and len(starts) > 100
     printed = re.findall(r'data-out="([^"]*)"', block)
     assert printed[-1] == "Hello, World!\n"
+
+
+def test_walkthrough_runners_embed_their_programs():
+    block = BUILDER.try_block(
+        "convert examples/hello_yaman.sargam raag=malkauns expect=examples/hello_malkauns.sargam"
+    )
+    assert 'data-action="convert"' in block and 'data-raag="malkauns"' in block
+    assert 'data-name="hello_yaman.sargam"' in block
+    assert block.count("raag yaman") == 1 and block.count("raag malkauns") == 1  # program, expected
+    judges = (DOCS / "judges.html").read_text(encoding="utf-8")
+    assert judges.count('class="try"') >= 12 and judges.count('class="terminal"') >= 10
+    with pytest.raises(AssertionError):
+        BUILDER.try_block("dance examples/hello_yaman.sargam")
 
 
 def test_consoles_show_real_output():
