@@ -1,7 +1,11 @@
-# Sargam Language Specification — v0.1 (design, pre-kickoff)
+# Sargam Language Specification
 
-Status: design agreed before kickoff. Implementation may refine details; any change to notation or opcodes must
-update this file **and** regenerate all examples.
+Status: describes the language as built. It began as the design agreed before kickoff; §13 records every
+decision made during the build, in order, and the sections above were updated to match. Any change to notation
+or opcodes must update this file **and** regenerate all examples.
+
+New to the music? The website's [music primer](https://theseriouscoder123.github.io/code_olympics_2026/music.html)
+explains ragas, notes and rhythm for programmers, with sound; §2 below is the short version.
 
 ---
 
@@ -14,7 +18,7 @@ update this file **and** regenerate all examples.
 4. **Round trip is the proof.** `play` → `listen` must reproduce the source byte-for-byte for every example.
 5. **Errors teach.** Every error names the note, the position, the rule broken, and a fix.
 
-## 2. Glossary (also goes in the README)
+## 2. Glossary
 
 | Term | Meaning in music | Meaning in Sargam |
 | --- | --- | --- |
@@ -422,7 +426,7 @@ tests/
 
 Status: 1 resolved in §8; 2 resolved in §13 (canonical form always includes `sa` and `tempo`, tempo to
 0.01 s); 3 confirmed (the prelude plays the full aaroh with Sa lowest; the registry asserts aarohs are unique);
-4 not built (cut; Khamaj's direction rule was the Tier 3 item chosen instead).
+4 first cut, then built later as taal support with a warning when a program misses sam (§13, decision 27).
 
 1. Exact `if`/`endif` macro expansion (must be stack-neutral and documented).
 2. Whether `tempo`/`sa` header must survive the round trip exactly (yes if canonical format includes them —

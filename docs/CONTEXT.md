@@ -1,9 +1,12 @@
 # Context — why Sargam, and the rules we are playing by
 
+> **Kept for the record.** Written at the start of the build to plan it; it is not kept up to date.
+> The current state of the project is in the [README](../README.md) and [SPEC.md](SPEC.md).
+
 ## The event
 
 **Code Olympics Winter Championship 2026 (Edition 03)**, run by Hackathon Raptors (UK community interest company).
-Online, 72-hour build, free entry, teams of 1–4 (we are 2). Event page: https://codeolympics.com/winter-2026/ ·
+Online, 72-hour build, free entry, teams of 1–4 (Sargam is a solo entry). Event page: https://codeolympics.com/winter-2026/ ·
 Brief: https://codeolympics.com/winter-2026/brief/
 
 | Milestone | UTC | IST |

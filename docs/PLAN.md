@@ -1,5 +1,8 @@
 # Build Plan — Sargam (72 hours, solo build by Claude)
 
+> **Kept for the record.** Written at the start of the build to plan it; it is not kept up to date.
+> The current state of the project is in the [README](../README.md) and [SPEC.md](SPEC.md).
+
 Window: **Fri 18 Dec 23:30 IST → Mon 21 Dec 23:30 IST**. Feature freeze **Mon 18:00 IST**. Submit by **22:30 IST**.
 
 ## Scope tiers
@@ -14,7 +17,7 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [x] `sargam play` (stereo: melody + drone, calibration prelude, articulation gaps)
 - [x] `sargam listen` with raga + tonic identification; **round trip byte-for-byte on every example**
 - [x] `sargam explain`, `sargam check`, `sargam ragas`
-- [ ] CLI never shows a traceback for bad input
+- [x] CLI never shows a traceback for bad input
 - [x] README v1 (pitch, why it exists, glossary, quick start, language reference, limitations, AI usage)
 
 ### Tier 2 — depth (this is what wins Discipline Mastery)
@@ -22,14 +25,14 @@ Finish a tier completely (tests + docs) before starting the next. If behind sche
 - [x] Robustness tests: noise 30 dB SNR, tempo range, 22.05/48 kHz, mono
 - [x] `sargam fmt` (canonical formatter)
 - [x] Composer polish: smoother melodies (fewer leaps, stays near madhya saptak)
-- [ ] 20–30 s demo audio clip linked in README + 2-minute demo video
+- [x] 20–30 s demo audio clip (on the website's home page; the demo video was dropped)
 
 ### Tier 3 — stretch (only if Tier 2 is green by Sunday evening)
 - [x] Asymmetric raga Khamaj with direction-dependent grammar (SPEC §13 decision 18)
-- [ ] Live input: transcribe a human singing / harmonium recording (best-effort, honest accuracy numbers)
-- [ ] Taal lint (bar lines must match teentaal 4|4|4|4)
+- [ ] Live input: transcribe a human singing / harmonium recording (a simulated singer and microphone input are built; a real voice is untested)
+- [x] Taal: five taals, a tabla `listen` can hear, and a warning when a program misses sam
 - [ ] Just-intonation rendering option
-- [ ] Tiny web page that plays an example (only if trivial)
+- [x] Web page: grew into the website and a browser playground running the whole package
 
 ## Ownership
 

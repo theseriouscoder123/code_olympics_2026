@@ -113,3 +113,12 @@ def test_consoles_show_real_output():
 def test_the_site_is_up_to_date():
     for path, data in BUILDER.build().items():
         assert path.read_bytes() == data, f"{path.name} is stale: run python tools/build_site.py"
+
+
+def test_examples_readme_lists_every_program_and_mistake():
+    text = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
+    for path in (ROOT / "examples").glob("*.sargam"):
+        assert f"[`{path.name}`]({path.name})" in text
+    for path in (ROOT / "examples" / "errors").glob("*.sargam"):
+        assert f"(errors/{path.name})" in text
+    assert "made with `sargam bf`" in text  # Brainfuck is translated, not composed

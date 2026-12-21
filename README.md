@@ -41,6 +41,10 @@ It exists because nobody asked for it, and because "a wrong note is a bug" turne
 
 ### In 30 seconds, for a judge
 
+New to Indian classical music? Read **[The music behind Sargam](https://theseriouscoder123.github.io/code_olympics_2026/music.html)** first: ten minutes,
+for programmers, with buttons that play each idea (what a raga is, the notes, besur), and after each
+one what Sargam does with it.
+
 1. `make install && make test` (or `pip install -e ".[dev]"` and `python -m pytest -q`).
 2. `sargam verify examples/hello_bhupali.sargam`: plays a program, listens to the audio, rebuilds the
    source byte for byte and runs both.
@@ -56,6 +60,7 @@ itself (no install), each with the same step as a terminal command and the part 
 
 | Section | What it shows |
 | --- | --- |
+| [The music primer](https://theseriouscoder123.github.io/code_olympics_2026/music.html) (website) | ragas, notes, besur, taal, for programmers, with sound |
 | [Quick start](#quick-start) | install, test, first commands; the browser playground |
 | [Sargam in two minutes](#sargam-in-two-minutes) | notes, ragas as grammar, besur errors, how movement becomes instructions |
 | [Bandish](#bandish-a-real-language-that-compiles-into-ragas) | a high-level language (functions, arrays, recursion) that compiles into ragas |
@@ -75,7 +80,7 @@ Needs Python 3.11+ (the only runtime dependency is numpy).
 ```bash
 git clone https://github.com/theseriouscoder123/code_olympics_2026.git && cd code_olympics_2026
 make install          # pip install -e ".[dev]"
-make test             # about 1,750 tests, ~1 minute
+make test             # about 1,800 tests, ~1 minute
 make roundtrip        # every example: play -> listen -> byte-identical source -> same output
 ```
 
@@ -102,8 +107,8 @@ audio back into source, draw its score, or record it through the microphone from
 Nothing is reimplemented in JavaScript; the page calls `sargam/web.py`.
 
 ```bash
-make playground                                    # rebuild the bundle the page loads
-python -m http.server -d docs/playground 8000      # then open http://localhost:8000
+make playground                       # rebuild the bundle the page loads
+python -m http.server -d docs 8000    # then open http://localhost:8000/playground/
 ```
 
 It needs an internet connection the first time, to fetch Pyodide and numpy (about 10 MB) from a
@@ -131,7 +136,7 @@ lower octave, a suffix `'` the upper one: `.N S R G S'`.
 ### Ragas
 
 A raga is, roughly, **a scale with rules**. If you play only the black keys of a piano you are close to Raag
-Bhupali. Sargam ships six:
+Bhupali. (For more than this, with sound, see [the music primer](https://theseriouscoder123.github.io/code_olympics_2026/music.html).) Sargam ships six:
 
 | Raga | Notes | Character |
 | --- | --- | --- |
@@ -700,7 +705,7 @@ Full details: [docs/SPEC.md](docs/SPEC.md), including a log of every decision ma
 
 ## Testing
 
-`make test` runs about 1,750 tests in about a minute: every token, grammar rule and instruction in every
+`make test` runs about 1,800 tests in about a minute: every token, grammar rule and instruction in every
 raga; every assembler macro; golden output for every example; disassemble → re-compose in all six ragas for
 every example; the audio round trip for every example; Brainfuck differential tests; seeded fuzzing of every
 stage; and hostile input (bad notes, broken files, silent/corrupt/truncated/noise-only audio,
@@ -752,11 +757,11 @@ sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), sp
 tools/         robustness.py (writes docs/ROBUSTNESS.md), build_playground.py (the page's bundle),
                build_site.py (the website, from site/)
 site/          the website's templates, stylesheet and script
-examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples);
-               errors/ holds the deliberately broken programs the README checks
+examples/      .sasm / .bandish / .bf sources, generated .sargam files, expected .out (regenerate:
+               make examples); errors/ holds deliberately broken programs; README.md lists them all
 tests/         pytest suite
 docs/          the website (generated), SPEC.md (language reference), ROBUSTNESS.md (measured
-               limits), playground/ (the browser version), PLAN.md, CONTEXT.md
+               limits), playground/ (the browser version), PLAN.md, CONTEXT.md; README.md says which
 ```
 
 ## License
