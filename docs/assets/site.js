@@ -39,7 +39,8 @@ if (demo) {
     printed.textContent = text;
     if (!audio.paused) requestAnimationFrame(paint);
   };
+  // Animation frames give smooth highlighting while the page is visible; browsers pause them in
+  // background tabs, so the audio's own events keep the notes and output in step regardless.
   audio.addEventListener("play", () => requestAnimationFrame(paint));
-  audio.addEventListener("seeked", paint);
-  audio.addEventListener("ended", paint);
+  for (const event of ["timeupdate", "seeked", "pause", "ended"]) audio.addEventListener(event, paint);
 }
