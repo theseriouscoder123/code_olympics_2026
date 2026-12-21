@@ -9,7 +9,6 @@ publishes at **https://theseriouscoder123.github.io/code_olympics_2026/**.
 | --- | --- |
 | [SPEC.md](SPEC.md) | The language specification: notation, ragas, grammar, instructions, the machine, the audio format. §13 logs every design decision, in the order it was made during the build. |
 | [ROBUSTNESS.md](ROBUSTNESS.md) | Where the audio round trip holds and where it breaks, measured by `make robustness`. |
-| [CONTEXT.md](CONTEXT.md), [PLAN.md](PLAN.md) | The hackathon brief and the build plan, written at the start and kept for the record. |
 
 ## The website (generated: do not edit here)
 

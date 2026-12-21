@@ -69,7 +69,7 @@ itself (no install), each with the same step as a terminal command and the part 
 | [The audio round trip](#the-audio-round-trip) | play, listen, rooms, meend, a human singer, taal and tabla, scores, MIDI, a debugger, a checksum, any file as a raga |
 | [Commands](#commands) · [Design decisions](#design-decisions) | every command; why it is built this way |
 | [Testing](#testing) · [Known limitations](#known-limitations) | what is tested, what is measured, what does not work |
-| [AI usage](#ai-usage) · [Project layout](#project-layout) | how it was built; where the code lives |
+| [Project layout](#project-layout) | where the code lives |
 
 ---
 
@@ -505,7 +505,7 @@ PASS  both run to the same output (14 characters)
 
 Reverberation fills the short gaps between notes, so the transcriber also splits notes at their attacks: the
 direct sound reaches the microphone before the echoes. To try a real room, play a WAV aloud and record it with
-any recorder (see [`recordings/HOW_TO_RECORD.md`](recordings/HOW_TO_RECORD.md)).
+any recorder.
 
 ### Meend: gliding between notes
 
@@ -551,9 +551,6 @@ played examples/hello_khamaj.sargam, sung by a simulated person (seed 7), throug
 PASS  listen recovered the source byte for byte
 PASS  both run to the same output (14 characters)
 ```
-
-Real voices are next: [recordings/HOW_TO_RECORD.md](recordings/HOW_TO_RECORD.md) explains how to
-record a performance for `listen`.
 
 ### Taal: rhythm, and a tabla that `listen` can hear
 
@@ -736,14 +733,6 @@ Swarupa and SoundCheck are notations and tools for exploring raga structure. Pr�
 poetic metre. As far as we found, none uses a raga's rules as a language's grammar, or round-trips programs
 through audio.
 
-## AI usage
-
-This project was built with **Claude Code** (Anthropic's AI coding assistant) as the main implementer, during
-the hackathon window. The human team member chose the idea, set the scope and priorities, reviewed and
-validated the plan and decisions, and is able to explain every part of the code. Claude wrote the
-implementation, the tests and the documentation, and made detailed design decisions, all of which are recorded
-in [docs/SPEC.md §13](docs/SPEC.md). The commit history shows the build step by step.
-
 ## Project layout
 
 ```text
@@ -761,9 +750,15 @@ examples/      .sasm / .bandish / .bf sources, generated .sargam files, expected
                make examples); errors/ holds deliberately broken programs; README.md lists them all
 tests/         pytest suite
 docs/          the website (generated), SPEC.md (language reference), ROBUSTNESS.md (measured
-               limits), playground/ (the browser version), PLAN.md, CONTEXT.md; README.md says which
+               limits), playground/ (the browser version); README.md says which
 ```
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+<sub>Note on AI use: Sargam was built during the event window with Claude Code, an AI coding assistant, as
+the main implementer. The author chose the idea, set the scope and priorities, and reviewed the plan and
+decisions; every design decision is recorded in [docs/SPEC.md §13](docs/SPEC.md).</sub>
