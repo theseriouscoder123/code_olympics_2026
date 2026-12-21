@@ -2,7 +2,7 @@
 
 > **A programming language where every program is a raga — and a wrong note is a bug.**
 
-**Code Olympics Winter Championship 2026 · Freestyle lane**
+**Code Olympics Winter Championship 2026 · Freestyle lane** · **[Try it in your browser](https://theseriouscoder123.github.io/code_olympics_2026/playground/)** (no install)
 
 ```console
 $ sargam play examples/hello_yaman.sargam -o hello.wav     # the program, performed
@@ -45,7 +45,7 @@ It exists because nobody asked for it, and because "a wrong note is a bug" turne
 3. `sargam check examples/errors/typo.sargam`: a wrong note in a raga is a compile error, with a caret and
    a suggested note.
 4. `sargam run examples/hanoi_bhupali.sargam`: real programs, written in Bandish and compiled to ragas.
-5. Open the [browser playground](#or-in-your-browser): no install at all.
+5. Open the [browser playground](https://theseriouscoder123.github.io/code_olympics_2026/playground/): no install at all.
 
 ### Contents
 
@@ -68,7 +68,7 @@ It exists because nobody asked for it, and because "a wrong note is a bug" turne
 Needs Python 3.11+ (the only runtime dependency is numpy).
 
 ```bash
-git clone <this repo> && cd Sargam
+git clone https://github.com/theseriouscoder123/code_olympics_2026.git && cd code_olympics_2026
 make install          # pip install -e ".[dev]"
 make test             # about 1,750 tests, ~1 minute
 make roundtrip        # every example: play -> listen -> byte-identical source -> same output
@@ -102,7 +102,7 @@ python -m http.server -d docs/playground 8000      # then open http://localhost:
 ```
 
 It needs an internet connection the first time, to fetch Pyodide and numpy (about 10 MB) from a
-CDN. Published with GitHub Pages from `docs/`, it runs at `/playground/`.
+CDN. It is published with GitHub Pages from `docs/`: **https://theseriouscoder123.github.io/code_olympics_2026/playground/**
 
 ## Sargam in two minutes
 
