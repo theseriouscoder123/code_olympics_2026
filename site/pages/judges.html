@@ -1,0 +1,215 @@
+<p class="eyebrow">For the judges · about fifteen minutes</p>
+<h1>A guided walkthrough</h1>
+<p class="lead">Twelve short steps, from a fresh clone to the hardest claims. Every terminal session on
+  this page is real output, captured from the CLI when the site was built. Each step names the part of
+  the rubric it speaks to.</p>
+
+<div class="rubric">
+  <div class="functionality"><b>Functionality · 30%</b>It runs from the README, the round trip is exact,
+    and bad input gets a clear error.</div>
+  <div class="depth"><b>Discipline mastery · 30%</b>Originality, and how far the idea was taken.</div>
+  <div class="quality"><b>Code quality · 20%</b>Readable, typed, tested, honest about its limits.</div>
+  <div class="innovation"><b>Innovation · 20%</b>An approach nobody expected: grammar from music,
+    programs as recordings.</div>
+</div>
+
+<p>No time to install? Steps <a href="#hear">2</a>, <a href="#besur">4</a> and <a href="#any-raga">6</a>
+  also work in the <a href="playground/">browser playground</a>, which runs the same Python package.</p>
+
+<section class="step" id="install">
+  <div class="numeral" lang="hi">१<small lang="en">step 1 · 2 min</small></div>
+  <div>
+    <h3>Clone, install, test</h3>
+    <div class="tags"><span class="tag functionality">Functionality</span><span class="tag quality">Code quality</span></div>
+    <p>Python 3.11 or newer. The only runtime dependency is numpy; the tests need pytest.</p>
+    {{run: git clone https://github.com/theseriouscoder123/code_olympics_2026.git ;; cd code_olympics_2026 ;; make install ;; make test}}
+    <p class="small muted">No <code>make</code> (plain Windows)? <code>pip install -e ".[dev]"</code>, then
+      <code>python -m pytest -q</code>. About 1,750 tests run in about a minute; <code>make test-all</code>
+      adds the slow audio robustness tests, and <code>make roundtrip</code> plays and hears every example.</p>
+  </div>
+</section>
+
+<section class="step" id="hear">
+  <div class="numeral" lang="hi">२<small lang="en">step 2 · 1 min</small></div>
+  <div>
+    <h3>The round trip, in one command</h3>
+    <div class="tags"><span class="tag functionality">Functionality</span><span class="tag innovation">Innovation</span></div>
+    <p><code>verify</code> renders the program as music, transcribes the audio back into text, compares it
+      with the original byte for byte, and runs both.</p>
+    {{run: sargam verify examples/hello_bhupali.sargam}}
+    <p>Or do it by hand with a recording that was never in the test suite: the clip on the
+      <a href="index.html">home page</a> (<a href="assets/hello_bhupali.wav" download>download</a>) is a mono
+      16 kHz mixdown, not what <code>play</code> writes.</p>
+    {{run: sargam listen docs/assets/hello_bhupali.wav --run | head -2}}
+  </div>
+</section>
+
+<section class="step" id="explain">
+  <div class="numeral" lang="hi">३<small lang="en">step 3 · 1 min</small></div>
+  <div>
+    <h3>How notes become instructions</h3>
+    <div class="tags"><span class="tag depth">Discipline mastery</span></div>
+    <p>The steps between notes, counted along the raga's own scale, pick the instruction. A
+      <code>push</code> spells its number in base-5 digit notes.</p>
+    {{run: sargam explain examples/hello_bhupali.sargam | head -9}}
+  </div>
+</section>
+
+<section class="step" id="besur">
+  <div class="numeral" lang="hi">४<small lang="en">step 4 · 1 min</small></div>
+  <div>
+    <h3>A wrong note is a syntax error</h3>
+    <div class="tags"><span class="tag innovation">Innovation</span><span class="tag functionality">Functionality</span></div>
+    <p>Three mistakes in one file, all reported at once with location, caret and a fix.</p>
+    {{run: sargam check examples/errors/typo.sargam}}
+    <p>Direction matters in an asymmetric raga, and a zig-zag (<em>vakra</em>) raga forbids some
+      straight moves:</p>
+    {{run: sargam check examples/errors/khamaj.sargam ;; sargam check examples/errors/gaud.sargam}}
+  </div>
+</section>
+
+<section class="step" id="analysis">
+  <div class="numeral" lang="hi">५<small lang="en">step 5 · 1 min</small></div>
+  <div>
+    <h3>Bugs found before a note is played</h3>
+    <div class="tags"><span class="tag depth">Discipline mastery</span><span class="tag quality">Code quality</span></div>
+    <p><code>check</code> follows every path through loops and functions and tracks how deep the stack
+      can be, without running the program.</p>
+    {{run: sargam check examples/errors/leaky.sargam}}
+  </div>
+</section>
+
+<section class="step" id="any-raga">
+  <div class="numeral" lang="hi">६<small lang="en">step 6 · 1 min</small></div>
+  <div>
+    <h3>One program, any raga</h3>
+    <div class="tags"><span class="tag innovation">Innovation</span><span class="tag depth">Discipline mastery</span></div>
+    <p>Because meaning is movement, a program can be re-performed in another raga with different notes.
+      Converting the Yaman Hello into Malkauns gives exactly the checked-in Malkauns file:</p>
+    {{run: sargam convert examples/hello_yaman.sargam --raag malkauns | head -7 ;; sargam run examples/hello_malkauns.sargam}}
+  </div>
+</section>
+
+<section class="step" id="bandish">
+  <div class="numeral" lang="hi">७<small lang="en">step 7 · 2 min</small></div>
+  <div>
+    <h3>Real programs, written in Bandish</h3>
+    <div class="tags"><span class="tag depth">Discipline mastery</span><span class="tag functionality">Functionality</span></div>
+    <p>Bandish is a small language with functions, recursion, arrays, <code>if</code> and
+      <code>while</code>. Its compiler builds call frames out of nothing but a stack and a memory.</p>
+<pre><code># examples/hanoi.bandish
+fn hanoi(discs, from, to, spare) {
+    if discs == 0 { return }
+    hanoi(discs - 1, from, spare, to)
+    print("disc ", discs, ": ")
+    putc('A' + from)
+    print(" -> ")
+    putc('A' + to)
+    println()
+    hanoi(discs - 1, spare, to, from)
+}
+
+hanoi(4, 0, 2, 1)</code></pre>
+    {{run: sargam run examples/hanoi_bhupali.sargam | head -5}}
+  </div>
+</section>
+
+<section class="step" id="turing">
+  <div class="numeral" lang="hi">८<small lang="en">step 8 · 1 min</small></div>
+  <div>
+    <h3>Turing complete, twice</h3>
+    <div class="tags"><span class="tag depth">Discipline mastery</span></div>
+    <p><code>sargam bf</code> translates any Brainfuck program into a raga; 80 random Brainfuck programs
+      are checked against an independent interpreter. And a Brainfuck interpreter written in Bandish
+      is itself performed as Raag Malkauns (about 1,200 phrases):</p>
+    {{run: sargam run examples/bf_hello_bhairav.sargam ;; sargam run examples/bf_interpreter_malkauns.sargam --input examples/bf_interpreter.in}}
+  </div>
+</section>
+
+<section class="step" id="quine">
+  <div class="numeral" lang="hi">९<small lang="en">step 9 · 30 s</small></div>
+  <div>
+    <h3>A raga that sings itself</h3>
+    <div class="tags"><span class="tag innovation">Innovation</span></div>
+    <p>A quine: running it prints its own source, byte for byte (the tests compare them).</p>
+    {{run: sargam run examples/quine_yaman.sargam | head -6}}
+  </div>
+</section>
+
+<section class="step" id="human">
+  <div class="numeral" lang="hi">१०<small lang="en">step 10 · 1 min</small></div>
+  <div>
+    <h3>An imperfect singer, in a room</h3>
+    <div class="tags"><span class="tag functionality">Functionality</span><span class="tag depth">Discipline mastery</span></div>
+    <p>A simulated person sings, with timing jitter, tempo wander, tuning drift and vibrato; the
+      recording then goes through a simulated room. The listener follows the singer's drifting tuning
+      and still recovers the program exactly.</p>
+    {{run: sargam verify examples/hello_khamaj.sargam --human 7 --air}}
+    <p>Where it stops working is measured, not claimed: see the
+      <a href="how-it-works.html#robustness">robustness report</a>.</p>
+  </div>
+</section>
+
+<section class="step" id="break">
+  <div class="numeral" lang="hi">११<small lang="en">step 11 · 3 min</small></div>
+  <div>
+    <h3>Try to break it</h3>
+    <div class="tags"><span class="tag functionality">Functionality</span><span class="tag quality">Code quality</span></div>
+    <p>Every failure should be a message with a location and a hint, never a Python traceback. Some
+      things worth trying: a binary file, an empty file, a WAV that isn't one, a folder, a deeply nested
+      Bandish program, a program hours long given to <code>play</code>, an infinite loop.</p>
+    {{run: sargam listen README.md ;; sargam run examples ;; sargam run examples/errors/besur.sargam}}
+    <p class="small muted">The test suite includes seeded fuzzing of every stage and these hostile inputs.
+      If you find a traceback, that is a bug.</p>
+  </div>
+</section>
+
+<section class="step" id="code">
+  <div class="numeral" lang="hi">१२<small lang="en">step 12 · 3 min</small></div>
+  <div>
+    <h3>Where to read the code</h3>
+    <div class="tags"><span class="tag quality">Code quality</span></div>
+    <p>About 7,000 lines of typed Python in small modules; every module starts with a docstring that says
+      why it exists. A good reading order:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>File</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>sargam/ragas.toml</code>, <code>ragas.py</code></td><td>the ragas as data, and the rules a raga file must satisfy</td></tr>
+        <tr><td><code>sargam/lexer.py</code>, <code>grammar.py</code></td><td>notation to notes; the raga's rules as the grammar (besur)</td></tr>
+        <tr><td><code>sargam/decoder.py</code>, <code>vm.py</code></td><td>movement to instructions; the stack machine</td></tr>
+        <tr><td><code>sargam/analysis.py</code></td><td>static stack analysis over every path</td></tr>
+        <tr><td><code>sargam/assembler.py</code>, <code>bandish_syntax.py</code>, <code>bandish.py</code></td><td>the composer, and the Bandish parser and compiler</td></tr>
+        <tr><td><code>sargam/audio/synth.py</code>, <code>transcribe.py</code>, <code>spectral.py</code></td><td>performing, and hearing: YIN pitch, onsets, drone removal</td></tr>
+        <tr><td><code>sargam/audio/channel.py</code>, <code>human.py</code></td><td>the simulated room and the simulated singer</td></tr>
+        <tr><td><code>sargam/errors.py</code>, <code>cli.py</code></td><td>errors that point at the note; the command table</td></tr>
+        <tr><td><code>docs/SPEC.md</code></td><td>the language specification, with every design decision logged as it was made</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+{{ornament}}
+
+<div class="callout honest">
+  <h4>Known limitations, stated plainly</h4>
+  <ul>
+    <li><strong>Ragas are simplified.</strong> Sargam models the notes, direction rules, forbidden moves
+      and leap limits. Characteristic phrases (<em>pakad</em>) and oscillation (<em>gamak</em>) are not
+      modelled; glides (<em>meend</em>) are.</li>
+    <li><strong>The human singer is simulated.</strong> A real voice is still untested.</li>
+    <li><strong>Rooms have limits.</strong> Every program survives 15 dB SNR, 0.5 s reverberation,
+      speakers with no bass and 2% clock drift; 10 dB SNR, 1.2 s reverberation, a distant microphone or
+      5% drift break some or all programs. A failure is always visible: an error, or a source that
+      differs.</li>
+    <li><strong>Programs are long as music.</strong> Each instruction is a phrase, so Hello World lasts
+      about 30 seconds.</li>
+  </ul>
+</div>
+
+<div class="callout">
+  <h4>How AI was used</h4>
+  <p>Sargam was built during the event window with Claude Code (Anthropic's AI coding assistant) as
+    the main implementer. The team member chose the idea, set the scope and priorities, and reviewed the
+    plan and decisions; every design decision is logged in docs/SPEC.md. The full disclosure is in the
+    <a href="https://github.com/theseriouscoder123/code_olympics_2026#ai-usage">README</a>.</p>
+</div>

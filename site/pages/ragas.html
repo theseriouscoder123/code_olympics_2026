@@ -1,0 +1,21 @@
+<p class="eyebrow">Ragamala · a garland of ragas</p>
+<h1>The ragas</h1>
+<p class="lead">In a Ragamala, each raga is painted as a scene at its own hour. Here each is also a grammar:
+  the notes a program may use, the way it may move, and the opening phrase a recording starts with.</p>
+<p>Notes going up (<em>aaroh</em>) and coming down (<em>avroh</em>) can differ; a <em>vakra</em> raga forbids
+  some straight moves; the <em>chalan</em> is the phrase that announces it. Ragas are data in
+  <code>sargam/ragas.toml</code>: write your own and load it with <code>sargam --ragas FILE</code>.</p>
+{{raga_cards}}
+
+{{ornament}}
+
+<h2>Add a raga of your own</h2>
+<pre><code># durga.toml
+[durga]
+aaroh = "S R m P D"
+mood = "pentatonic, joyful; night"</code></pre>
+<pre class="console"><span class="prompt">$ </span><span class="cmd">sargam --ragas durga.toml compose examples/hello.sasm --raag durga -o hello_durga.sargam</span>
+<span class="prompt">$ </span><span class="cmd">sargam --ragas durga.toml run hello_durga.sargam</span>
+Hello, World!</pre>
+<p>The loader checks every rule the language relies on: at least five notes, a unique opening phrase so a
+  recording can be recognised, and a chalan that obeys its own raga.</p>

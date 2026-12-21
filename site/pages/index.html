@@ -1,0 +1,100 @@
+<section class="hero">
+  {{hero_scene}}
+  <div>
+    <p class="eyebrow">Code Olympics Winter Championship 2026 · Freestyle lane</p>
+    <h1>Sargam <span class="deva" lang="hi">सरगम · हर प्रोग्राम एक राग</span></h1>
+    <p class="lead">A programming language where every program is a raga, and a wrong note is a bug.
+      Write in sargam notation, hear it performed over a tanpura, then play that recording back
+      into the computer: Sargam rebuilds the exact source, byte for byte, and runs it.</p>
+    <div class="actions">
+      <a class="btn" href="judges.html">Judges' walkthrough</a>
+      <a class="btn lapis" href="playground/">Open the playground</a>
+      <a class="btn quiet" href="learn.html">Learn it in ten minutes</a>
+    </div>
+  </div>
+</section>
+
+<section class="demo" data-demo>
+  <h2>Hear a program run</h2>
+  <p>This is <code>hello_bhupali.sargam</code>. Each phrase between commas is one instruction. Press
+    play: the green phrase is the performer announcing the raga, then every note lights up as it is
+    sung, and each letter appears when the phrase that prints it ends.</p>
+  <div class="score">
+{{demo}}
+  </div>
+  <div class="controls">
+    <audio controls preload="none" src="assets/hello_bhupali.wav"></audio>
+  </div>
+  <p class="printed" aria-live="polite" aria-label="what the program prints"></p>
+  <p class="caption">The recording <em>is</em> the program. <a href="assets/hello_bhupali.wav" download>Download it</a>
+    (31 seconds, mono, 16 kHz) and run <code>sargam listen hello_bhupali.wav --run</code>: it prints
+    <code>Hello, World!</code>.</p>
+</section>
+
+{{ornament}}
+
+<h2>Three ideas, taken all the way</h2>
+<div class="ideas">
+  <div class="idea">
+    <div class="numeral" lang="hi">१</div>
+    <h3>The raga is the grammar</h3>
+    <p>Every program names a raga, and the raga's rules are the syntax. A note outside the raga is
+      <em>besur</em>: a compile error with a line, a column, a caret and the nearest allowed note.
+      Ragas that move differently up and down, or must zig-zag, are enforced too.</p>
+    <p><a href="learn.html#besur">See a besur error</a></p>
+  </div>
+  <div class="idea">
+    <div class="numeral" lang="hi">२</div>
+    <h3>Meaning lives in movement</h3>
+    <p>Instructions come from the steps a melody takes along the raga's own scale, not from pitches.
+      So a program means the same thing in any key and can be re-performed in any raga:
+      <code>S S P</code> in Bhupali and <code>S S d</code> in Malkauns are both <code>outc</code>.</p>
+    <p><a href="reference.html#instructions">The instruction table</a></p>
+  </div>
+  <div class="idea">
+    <div class="numeral" lang="hi">३</div>
+    <h3>The recording is the program</h3>
+    <p><code>sargam play</code> performs a program; <code>sargam listen</code> hears it back with a
+      pitch detector written in numpy and recovers the source exactly, through simulated rooms,
+      glides and an imperfect human singer. The round trip is a proof, not a demo.</p>
+    <p><a href="how-it-works.html">How it works</a></p>
+  </div>
+</div>
+
+{{ornament}}
+
+<h2>How far it goes</h2>
+<p>Each of these runs from a fresh clone, and the claims are tested: about 1,750 fast tests, 113 slow
+  ones, and a byte-for-byte round trip of every example.</p>
+<ul class="contents">
+  <li><span class="what">A stack machine with loops, memory, functions and recursion</span><a href="reference.html#machine">Reference</a></li>
+  <li><span class="what">Bandish, a high-level language that compiles into ragas</span><a href="reference.html#bandish">Bandish</a></li>
+  <li><span class="what">Turing complete: Brainfuck translated into ragas, and a Brainfuck interpreter sung as one</span><a href="judges.html#turing">Proof</a></li>
+  <li><span class="what">A raga that prints itself (a quine)</span><a href="examples.html#quine_yaman">Example</a></li>
+  <li><span class="what">Static analysis of the stack, before a minute of music is wasted</span><a href="learn.html#analysis">Learn</a></li>
+  <li><span class="what">{{raga_count}} ragas as data, including asymmetric and zig-zag ones; add your own in TOML</span><a href="ragas.html">Ragas</a></li>
+  <li><span class="what">The audio round trip: stereo, mono, through a simulated room</span><a href="how-it-works.html#listen">How</a></li>
+  <li><span class="what">Meend: glides between notes that listen still separates</span><a href="how-it-works.html#meend">How</a></li>
+  <li><span class="what">A simulated human singer, and a listener that follows one</span><a href="how-it-works.html#human">How</a></li>
+  <li><span class="what">Taal: rhythm cycles, a synthesised tabla, and recognising the taal</span><a href="how-it-works.html#taal">How</a></li>
+  <li><span class="what">The tihai: a checksum performed three times, voted back</span><a href="how-it-works.html#tihai">How</a></li>
+  <li><span class="what">Any file as a raga, recovered from a recording</span><a href="how-it-works.html#encode">How</a></li>
+  <li><span class="what">Scores with spectrograms, MIDI export and a step debugger</span><a href="reference.html#commands">Commands</a></li>
+  <li><span class="what">Measured limits: what breaks the round trip, and how often</span><a href="how-it-works.html#robustness">Report</a></li>
+  <li><span class="what">The whole language in your browser, on Pyodide</span><a href="playground/">Playground</a></li>
+  <li><span class="what">{{example_count}} example programs, from Hello to Towers of Hanoi</span><a href="examples.html">Examples</a></li>
+</ul>
+
+{{ornament}}
+
+<h2>Why it exists</h2>
+<p>Programming languages borrow their grammar from mathematics and English. Indian classical music has
+  had a grammar of its own for centuries: a raga says which notes may be sung and how a melody may move,
+  and a note outside the raga is <em>besur</em>, wrong. That is exactly what a syntax error is.</p>
+<p>Sargam takes that seriously, and then keeps going: if a program is music, it should be possible to
+  perform it, and a computer that hears the performance should be able to run it. Nobody asked for
+  this. It exists because "a wrong note is a bug" turned out to be literally true.</p>
+<div class="actions">
+  <a class="btn" href="judges.html">Start the walkthrough</a>
+  <a class="btn quiet" href="https://github.com/theseriouscoder123/code_olympics_2026">Read the source</a>
+</div>

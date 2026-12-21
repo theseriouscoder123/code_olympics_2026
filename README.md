@@ -2,7 +2,9 @@
 
 > **A programming language where every program is a raga — and a wrong note is a bug.**
 
-**Code Olympics Winter Championship 2026 · Freestyle lane** · **[Try it in your browser](https://theseriouscoder123.github.io/code_olympics_2026/playground/)** (no install)
+**Code Olympics Winter Championship 2026 · Freestyle lane**
+
+**[Website](https://theseriouscoder123.github.io/code_olympics_2026/)** · **[Judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** · **[Try it in your browser](https://theseriouscoder123.github.io/code_olympics_2026/playground/)** (no install)
 
 ```console
 $ sargam play examples/hello_yaman.sargam -o hello.wav     # the program, performed
@@ -46,6 +48,9 @@ It exists because nobody asked for it, and because "a wrong note is a bug" turne
    a suggested note.
 4. `sargam run examples/hanoi_bhupali.sargam`: real programs, written in Bandish and compiled to ragas.
 5. Open the [browser playground](https://theseriouscoder123.github.io/code_olympics_2026/playground/): no install at all.
+
+Or follow the **[judges' walkthrough](https://theseriouscoder123.github.io/code_olympics_2026/judges.html)** on the website: twelve steps, each with the CLI's
+real output and the part of the rubric it shows.
 
 ### Contents
 
@@ -103,6 +108,12 @@ python -m http.server -d docs/playground 8000      # then open http://localhost:
 
 It needs an internet connection the first time, to fetch Pyodide and numpy (about 10 MB) from a
 CDN. It is published with GitHub Pages from `docs/`: **https://theseriouscoder123.github.io/code_olympics_2026/playground/**
+
+The playground is part of the [project website](https://theseriouscoder123.github.io/code_olympics_2026/): a home page whose demo lights up each note as
+the recording plays, the judges' walkthrough, a tutorial, the language reference, how the audio works
+(with the measured robustness report), the ragas, and every example. `make site` rebuilds it from
+`site/` with `tools/build_site.py`, which takes every table, raga card and terminal session from the
+package itself, so the website cannot drift from the code.
 
 ## Sargam in two minutes
 
@@ -737,12 +748,14 @@ sargam/        lexer, grammar, decoder, vm, assembler, disasm, bf, bandish_synta
 sargam/audio/  synth (play), human (a simulated singer), transcribe (listen), spectral (pitch under a
                drone), channel (the room),
                tabla, rhythm (hearing the taal), roundtrip (verify), wavfile
-tools/         robustness.py (writes docs/ROBUSTNESS.md), build_playground.py (the page's bundle)
+tools/         robustness.py (writes docs/ROBUSTNESS.md), build_playground.py (the page's bundle),
+               build_site.py (the website, from site/)
+site/          the website's templates, stylesheet and script
 examples/      .sasm / .bf sources, generated .sargam files, expected .out (regenerate: make examples);
                errors/ holds the deliberately broken programs the README checks
 tests/         pytest suite
-docs/          SPEC.md (language reference), ROBUSTNESS.md (measured limits), playground/ (the
-               browser version), PLAN.md, CONTEXT.md
+docs/          the website (generated), SPEC.md (language reference), ROBUSTNESS.md (measured
+               limits), playground/ (the browser version), PLAN.md, CONTEXT.md
 ```
 
 ## License

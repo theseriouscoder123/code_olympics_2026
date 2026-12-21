@@ -600,3 +600,14 @@ Recorded here as they are made; they override anything above that disagrees.
     them; `check` and `score` in the CLI call the same functions. The microphone path records raw
     floats (echo cancellation, noise suppression and gain control off: they would remove or reshape the
     very sound being listened to) and passes them to `web.listen_samples`.
+36. **The website** (`site/` → `docs/`, `tools/build_site.py`): GitHub Pages serves `docs/`, so the site
+    is generated into it. The look is taken from Ragamala miniatures (a painted folio on a lapis margin,
+    vermilion and gold rules, each raga painted at its hour, read from the end of its mood line), with
+    Devanagari only as ornament: programs and notation stay in Latin letters, as the language is. Facts
+    are never typed twice: the notes, instruction and command tables come from `ragas.py`,
+    `decoder.py` and `cli.COMMANDS`; every terminal session is the CLI's real output, captured at build
+    time; the home page demo is `hello_bhupali` rendered at 16 kHz mono (962 KiB, under the 1 MB limit
+    for committed audio, and `listen` still reads it exactly), with each note's time from
+    `performance.timeline` and each printed character from stepping the VM. `tests/test_site.py`
+    checks links, completeness and the demo; a slow test checks the site is up to date. The playground
+    now bundles every example and its input, and opens one with `?example=NAME`.

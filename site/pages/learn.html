@@ -1,0 +1,137 @@
+<div class="doc">
+<nav class="toc" aria-label="On this page">
+  <b>Learn</b>
+  <ol>
+    <li><a href="#notes">1. Notes</a></li>
+    <li><a href="#ragas">2. A raga</a></li>
+    <li><a href="#program">3. A program</a></li>
+    <li><a href="#movement">4. Movement</a></li>
+    <li><a href="#numbers">5. Numbers</a></li>
+    <li><a href="#first">6. Your first program</a></li>
+    <li><a href="#besur">7. Besur</a></li>
+    <li><a href="#analysis">8. Static analysis</a></li>
+    <li><a href="#perform">9. Perform it</a></li>
+    <li><a href="#bigger">10. Bigger programs</a></li>
+  </ol>
+</nav>
+<article>
+<p class="eyebrow">Ten minutes, no music theory needed</p>
+<h1>Learn Sargam</h1>
+<p class="lead">By the end of this page you will have written a program by hand, in a raga, and heard it.
+  You can follow along in the <a href="playground/">playground</a> without installing anything.</p>
+
+<h2 id="notes">1. Notes (<span class="deva" lang="hi">स्वर</span>)</h2>
+<p>Indian music names the notes of the scale <em>Sa Re Ga Ma Pa Dha Ni</em>, like do re mi. Sargam writes
+  each as one letter. Lowercase is <em>komal</em> (flat); <code>M</code> is <em>tivra</em> (sharp) Ma.
+  Sa is the tonic, so the semitone column is the distance from it.</p>
+{{notes_table}}
+<p>A dot before a note means the lower octave and a quote after it the upper one: <code>.N S R G S'</code>
+  climbs from the Ni below Sa to the Sa above.</p>
+
+<h2 id="ragas">2. A raga</h2>
+<p>A raga is, roughly, a scale with rules. Raag Bhupali uses only five notes, <code>S R G P D</code>: play
+  them on a piano from C and you get C D E G A. Every Sargam program declares its raga, and the raga is
+  its grammar. Some ragas use different notes going up (<em>aaroh</em>) and coming down (<em>avroh</em>);
+  some forbid certain straight moves. <a href="ragas.html">Meet all {{raga_count}}.</a></p>
+
+<h2 id="program">3. A program</h2>
+<p>A header, a line <code>---</code>, then phrases. Each phrase ends with a comma and is exactly one
+  instruction. <code>#</code> starts a comment.</p>
+<pre class="notation">raag bhupali          # the raga is the grammar
+sa C#4                # the tonic when it is played (optional; any key works)
+tempo 0.2             # seconds per note when played (optional)
+---
+S R G D G ,           # one phrase, one instruction
+S S P ,</pre>
+
+<h2 id="movement">4. Meaning lives in movement</h2>
+<p>Number the raga's notes along its own scale: in Bhupali <code>S R G P D</code> are degrees 0 to 4 and
+  <code>S'</code> is 5. The <em>step</em> between two notes is the difference in degrees. The first step
+  of a phrase picks its instruction:</p>
+<ul>
+  <li><code>S R …</code> steps +1: <code>push</code>. <code>S G</code> (+2) is <code>add</code>,
+    <code>G S</code> (−2) is <code>sub</code>, and so on up to ±4 for <code>loop</code> and <code>end</code>.</li>
+  <li>If the first two notes repeat, the second step decides: <code>S S P</code> (0 then +3) is
+    <code>outc</code>, print a character.</li>
+  <li>If three notes repeat, the third step decides a function instruction.</li>
+</ul>
+<p>Because only steps count, the same instruction in Raag Malkauns (<code>S g m d n</code>) is
+  <code>S S d</code>: zero, then up three degrees. The full tables are in the
+  <a href="reference.html#instructions">reference</a>.</p>
+
+<h2 id="numbers">5. Numbers</h2>
+<p>After a <code>push</code>'s first two notes come its digits, in base 5: a note's digit is its scale
+  degree. Every raga has at least five notes, so every raga can spell every number. In Bhupali,
+  <code>S R G D G</code> is <em>push</em> then digits <code>G D G</code> = 2 4 2 in base 5
+  = 2×25 + 4×5 + 2 = <strong>72</strong>, the code for <code>H</code>.</p>
+
+<h2 id="first">6. Your first program</h2>
+<p>Print <code>Hi</code>: push 72 and print it, then push 105 (<code>i</code>: 4 1 0 in base 5, which is
+  <code>D R S</code>) and print it.</p>
+<pre class="notation">raag bhupali
+---
+S R G D G ,
+S S P ,
+S R D R S ,
+S S P ,</pre>
+<p>Paste it into the <a href="playground/">playground</a> and press Run, or save it as
+  <code>hi.sargam</code> and run <code>sargam run hi.sargam</code>. <code>sargam explain</code> shows how
+  each phrase was read:</p>
+<pre class="console"><span class="prompt">$ </span><span class="cmd">sargam explain hi.sargam</span>
+Raag Bhupali (S R G P D), 4 phrases
+
+where  notes      steps        instruction
+-----  ---------  -----------  -----------  --------------------------
+3:1    S R G D G  +1 +1 +2 -2  push 72      # base-5 digits 2 4 2, 'H'
+4:1    S S P      0 +3         outc
+5:1    S R D R S  +1 +3 -3 -1  push 105     # base-5 digits 4 1 0, 'i'
+6:1    S S P      0 +3         outc</pre>
+<p>The same program in Raag Malkauns uses different notes and means the same thing:</p>
+<pre class="notation">raag malkauns
+---
+S g m n m ,
+S S d ,
+S g n g S ,
+S S d ,</pre>
+
+<h2 id="besur">7. Besur: when a note is wrong</h2>
+<p>A note is <em>besur</em> if it is not in the raga, if it leaps more than four degrees from the note
+  before it (a singer would need a breath), or if an asymmetric raga does not allow reaching it from
+  that direction. Each is a syntax error:</p>
+{{run: sargam check examples/errors/besur.sargam}}
+
+<h2 id="analysis">8. Static analysis</h2>
+<p>Once the notes are right, <code>check</code> analyses the stack along every path, without running the
+  program. Programs are music: catching a bug before a minute of listening matters.</p>
+{{run: sargam check examples/errors/leaky.sargam}}
+
+<h2 id="perform">9. Perform it, and hear it back</h2>
+<p><code>play</code> writes a WAV: the melody on the left channel, a tanpura drone on the right. It opens
+  with the raga's ascent, which tells the listener the raga, the tonic and the tempo.
+  <code>listen</code> turns the recording back into the exact source.</p>
+<pre class="console"><span class="prompt">$ </span><span class="cmd">sargam play examples/hello_bhupali.sargam -o hello.wav</span>
+wrote hello.wav: 30.8 s, Raag Bhupali, Sa = C#4
+<span class="prompt">$ </span><span class="cmd">sargam listen hello.wav --run</span>
+heard Raag Bhupali, Sa = C#4, tempo 0.2 s, 29 phrases
+Hello, World!</pre>
+<p>Options worth trying: <code>--meend</code> (glide between notes), <code>--human 3</code> (a simulated
+  singer), and <code>sargam air</code> (play it through a simulated room). See
+  <a href="how-it-works.html">how it works</a>.</p>
+
+<h2 id="bigger">10. Bigger programs</h2>
+<p>Writing notes by hand is fun once. For real programs, write readable assembly (<code>.sasm</code>) or
+  Bandish, a small high-level language, and let <code>sargam compose</code> turn it into a melody in any
+  raga. The composer picks where each phrase starts so the result moves like a melody.</p>
+<pre><code># countdown.sasm
+push 10
+loop
+  dup outn print "\n"
+  push 1 sub
+end
+pop
+print "Liftoff!\n"</code></pre>
+{{run: sargam compose examples/countdown.sasm --raag malkauns | head -8}}
+<p>Next: the <a href="reference.html">reference</a> for every instruction and command, the
+  <a href="examples.html">examples</a>, or the <a href="reference.html#bandish">Bandish language</a>.</p>
+</article>
+</div>

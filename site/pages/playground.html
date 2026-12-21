@@ -1,0 +1,233 @@
+<!--head-->
+<!--
+  The whole Sargam package runs here, in the browser, on Pyodide (CPython compiled to WebAssembly).
+  sargam.zip is the package itself, built by tools/build_playground.py; this page only moves text,
+  audio and HTML between the controls and sargam/web.py.
+-->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<!--/head-->
+<p class="eyebrow">The real package, running in your browser</p>
+<h1>Playground</h1>
+<p class="lead">Write a program, check and run it, hear it performed, then let Sargam listen to the
+  recording and rebuild the source. This is the same Python code as the command line, on Pyodide.</p>
+
+<div class="pg">
+  <section aria-label="Program">
+    <div class="bar">
+      <select id="examples" aria-label="example program"></select>
+      <button class="btn small quiet" id="check" disabled>Check</button>
+      <button class="btn small" id="run" disabled>Run</button>
+      <button class="btn small quiet" id="explain" disabled>Explain</button>
+    </div>
+    <textarea id="source" spellcheck="false" aria-label="program source"></textarea>
+    <label for="input">Input, for programs that read:</label>
+    <textarea id="input" spellcheck="false"></textarea>
+
+    <div class="group">
+      <h3>Perform it, and hear it back</h3>
+      <div class="bar">
+        <button class="btn small lapis" id="play" disabled>Play</button>
+        <label><input type="checkbox" id="meend"> meend (glides)</label>
+        <label><input type="checkbox" id="human"> a human singer, seed
+          <input type="number" id="seed" value="1" min="0" aria-label="singer seed"></label>
+      </div>
+      <div class="bar">
+        <button class="btn small" id="listen" disabled>Listen to it</button>
+        <button class="btn small quiet" id="record" disabled>Record from the microphone</button>
+        <button class="btn small quiet" id="score" disabled>Draw the score</button>
+      </div>
+      <p class="small muted" style="margin:0">"Listen to it" transcribes the audio just played back into
+        source and runs it. "Record" listens through your microphone: play the audio on another device, or
+        this one's speakers, then press Stop.</p>
+    </div>
+  </section>
+
+  <section aria-label="Result">
+    <p class="status" id="status" role="status">Loading Python and numpy (about 10 MB, only the first time)…</p>
+    <h2 class="out-title plain" id="title">Output</h2>
+    <p class="verdict hidden" id="verdict"></p>
+    <pre class="console" id="out"></pre>
+    <audio id="audio" controls class="hidden"></audio>
+    <iframe id="frame" class="hidden" title="score"></iframe>
+  </section>
+</div>
+
+<p class="small muted" style="margin-top:2rem">New to the notation? Start with <a href="learn.html">Learn
+  Sargam</a>, or browse the <a href="examples.html">examples</a>.</p>
+<!--scripts-->
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let py, lastWav = null, examples = {}, inputs = {};
+
+// A thin Python layer that turns web.Result objects into plain JavaScript objects.
+const SHIM = `
+import sys
+sys.path.insert(0, "/home/pyodide/bundle")
+import numpy as np
+from pyodide.ffi import to_js
+import js
+from sargam import web
+
+def _out(result, **extra):
+    data = {"ok": result.ok, "output": result.output, "messages": result.messages, **extra}
+    return to_js(data, dict_converter=js.Object.fromEntries)
+
+def js_check(text): return _out(web.check(text))
+def js_run(text, given): return _out(web.run(text, given))
+def js_explain(text): return _out(web.explain(text))
+def js_play(text, meend, seed):
+    result, wav = web.play(text, meend, None if seed < 0 else seed)
+    return _out(result, wav=wav)
+def js_listen(wav): return _out(web.listen(bytes(wav.to_py())))
+def js_listen_samples(samples, rate):
+    return _out(web.listen_samples(np.asarray(samples.to_py(), dtype=float), rate))
+def js_score(text, wav): return _out(web.score(text, None if wav is None else bytes(wav.to_py())))
+def js_files(pattern):
+    from pathlib import Path
+    folder = Path("/home/pyodide/bundle/examples")
+    return to_js({p.name: p.read_text() for p in sorted(folder.glob(pattern))},
+                 dict_converter=js.Object.fromEntries)
+`;
+
+function show(title, result, okText) {
+  $("title").textContent = title;
+  $("verdict").classList.add("hidden");
+  const out = $("out");
+  out.textContent = [result.output || "", result.messages || ""].filter(Boolean).join("\n\n")
+    || okText || "";
+  out.className = "console " + (result.ok ? "ok" : "error");
+}
+
+function verdict(same) {
+  const v = $("verdict");
+  v.textContent = same
+    ? "The recovered source is identical to the program, byte for byte."
+    : "The recovered source differs from the text in the editor: compare them below.";
+  v.className = "verdict " + (same ? "same" : "differ");
+}
+
+function busy(message) { $("status").textContent = message; }
+
+async function act(message, work) {
+  busy(message);
+  await new Promise((r) => setTimeout(r, 20));  // let the status paint before Python blocks
+  try { await work(); busy(""); }
+  catch (err) { busy("Something went wrong: " + err.message); console.error(err); }
+}
+
+function call(name, ...args) { return py.globals.get(name)(...args); }
+
+function choose(name) {
+  $("examples").value = name;
+  $("source").value = examples[name];
+  // An example's input lives next to it: fizzbuzz_yaman.sargam reads fizzbuzz.in.
+  const base = name.replace(/_[^_]+\.sargam$/, "");
+  $("input").value = inputs[base + ".in"] || "";
+}
+
+async function start() {
+  py = await loadPyodide();
+  await py.loadPackage("numpy");
+  const zip = await (await fetch("sargam.zip")).arrayBuffer();
+  py.unpackArchive(zip, "zip", { extractDir: "/home/pyodide/bundle" });
+  py.runPython(SHIM);
+  examples = call("js_files", "*.sargam");
+  inputs = call("js_files", "*.in");
+  for (const name of Object.keys(examples)) $("examples").add(new Option(name, name));
+  const asked = new URLSearchParams(location.search).get("example");
+  choose(asked in examples ? asked : "hello_bhupali.sargam");
+  $("examples").onchange = () => choose($("examples").value);
+  for (const b of document.querySelectorAll("button")) b.disabled = false;
+  $("listen").disabled = true;
+  busy("Ready: Python " + py.runPython("import sys; sys.version.split()[0]") + " in your browser.");
+}
+
+$("check").onclick = () => act("Checking…", () =>
+  show("Check", call("js_check", $("source").value)));
+$("run").onclick = () => act("Running…", () =>
+  show("Output", call("js_run", $("source").value, $("input").value), "(printed nothing)"));
+$("explain").onclick = () => act("Explaining…", () =>
+  show("Explain", call("js_explain", $("source").value)));
+
+$("play").onclick = () => act("Performing: rendering the audio…", () => {
+  const seed = $("human").checked ? Number($("seed").value) : -1;
+  if ($("meend").checked && seed >= 0) {
+    show("Play", { ok: false, messages: "choose meend or a human singer, not both" });
+    return;
+  }
+  const result = call("js_play", $("source").value, $("meend").checked, seed);
+  show("Play", result);
+  if (!result.ok) return;
+  lastWav = result.wav;
+  const audio = $("audio");
+  audio.src = URL.createObjectURL(new Blob([lastWav], { type: "audio/wav" }));
+  audio.classList.remove("hidden");
+  audio.play();
+  $("listen").disabled = false;
+});
+
+$("listen").onclick = () => act("Listening: detecting pitch, rebuilding the source…", () => {
+  const heard = call("js_listen", lastWav);
+  if (!heard.ok) { show("Listen", heard); return; }
+  const original = $("source").value.replace(/\r\n/g, "\n");
+  const ran = call("js_run", heard.output, $("input").value);
+  show("Listen", { ok: heard.ok && ran.ok,
+    output: "It prints:\n" + (ran.output || ran.messages) + "\n\nRecovered source:\n" + heard.output });
+  verdict(heard.output === original);
+});
+
+let recorder = null;
+$("record").onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  try {
+    recorder = await startRecording();
+    $("record").textContent = "Stop and listen";
+    busy("Recording: play the audio near the microphone, then press Stop.");
+  } catch (err) { busy("No microphone: " + err.message); recorder = null; }
+};
+
+async function startRecording() {
+  // Echo cancellation and noise suppression would remove the very sound we want to hear.
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const context = new AudioContext();
+  const source = context.createMediaStreamSource(stream);
+  const node = context.createScriptProcessor(4096, 1, 1);
+  const chunks = [];
+  node.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  source.connect(node);
+  node.connect(context.destination);
+  return { stop: () => {
+    node.disconnect(); source.disconnect();
+    stream.getTracks().forEach((t) => t.stop());
+    const samples = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const c of chunks) { samples.set(c, at); at += c.length; }
+    const rate = context.sampleRate;
+    context.close();
+    recorder = null;
+    $("record").textContent = "Record from the microphone";
+    act("Listening to the recording…", () => {
+      const heard = call("js_listen_samples", samples, rate);
+      if (!heard.ok) { show("Listen (microphone)", heard); return; }
+      $("source").value = heard.output;
+      const ran = call("js_run", heard.output, $("input").value);
+      show("Listen (microphone)", { ok: ran.ok, output: "Heard this program (now in the editor). " +
+        "It prints:\n" + (ran.output || ran.messages) });
+    });
+  } };
+}
+
+$("score").onclick = () => act("Drawing the score…", () => {
+  const result = call("js_score", $("source").value, lastWav);
+  if (!result.ok) { show("Score", result); return; }
+  show("Score", { ok: true, output: lastWav
+    ? "Drawn with the spectrogram of the audio last played, and the notes listen heard (outlined)."
+    : "Press Play first to draw the score over its spectrogram." });
+  const frame = $("frame");
+  frame.srcdoc = result.output;
+  frame.classList.remove("hidden");
+});
+
+start().catch((err) => busy("Could not start Python: " + err.message));
+</script>

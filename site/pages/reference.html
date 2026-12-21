@@ -1,0 +1,142 @@
+<div class="doc">
+<nav class="toc" aria-label="On this page">
+  <b>Reference</b>
+  <ol>
+    <li><a href="#source">Source files</a></li>
+    <li><a href="#notes">Notes</a></li>
+    <li><a href="#grammar">Grammar: besur</a></li>
+    <li><a href="#instructions">Instructions</a></li>
+    <li><a href="#numbers">Numbers</a></li>
+    <li><a href="#machine">The machine</a></li>
+    <li><a href="#assembly">Assembly (.sasm)</a></li>
+    <li><a href="#bandish">Bandish</a></li>
+    <li><a href="#brainfuck">Brainfuck</a></li>
+    <li><a href="#commands">Commands</a></li>
+    <li><a href="#errors">Errors</a></li>
+  </ol>
+</nav>
+<article>
+<p class="eyebrow">The language, precisely</p>
+<h1>Reference</h1>
+<p class="lead">Every table on this page is generated from the package itself. The full specification,
+  with the reasoning behind each decision, is
+  <a href="https://github.com/theseriouscoder123/code_olympics_2026/blob/main/docs/SPEC.md">docs/SPEC.md</a>.</p>
+
+<h2 id="source">Source files</h2>
+<p>A <code>.sargam</code> file is UTF-8 text: header lines, a line <code>---</code>, then phrases. Each
+  phrase is notes separated by spaces and ends with <code>,</code>; one phrase is one instruction.
+  <code>#</code> starts a comment anywhere.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Header</th><th>Meaning</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td><code>raag NAME</code></td><td>the raga: the program's grammar (required)</td><td>—</td></tr>
+    <tr><td><code>sa NOTE</code></td><td>the tonic when performed, e.g. <code>C#4</code>, <code>A3</code></td><td><code>C#4</code></td></tr>
+    <tr><td><code>tempo SECONDS</code></td><td>seconds per note when performed</td><td><code>0.2</code></td></tr>
+    <tr><td><code>taal NAME</code></td><td>a rhythm cycle for the performance (<code>sargam taals</code>)</td><td>none</td></tr>
+  </tbody>
+</table></div>
+<p>The header only changes the performance, never the program's meaning. <code>sargam fmt</code> rewrites a
+  file in its one canonical form, which is also what <code>listen</code> produces.</p>
+
+<h2 id="notes">Notes</h2>
+{{notes_table}}
+<p>Octave marks: a prefix <code>.</code> is the lower octave (<em>mandra</em>), a suffix <code>'</code> the
+  upper (<em>taar</em>). Three octaves are available.</p>
+
+<h2 id="grammar">Grammar: besur</h2>
+<p>A note is <em>besur</em> (a syntax error) if:</p>
+<ol>
+  <li>it is not in the raga (<em>varjit swar</em>);</li>
+  <li>it is more than four scale degrees from the previous note in its phrase (start a new phrase
+    instead: a singer would breathe);</li>
+  <li>the raga does not allow it in that direction: an asymmetric raga such as Khamaj has different notes
+    going up and coming down;</li>
+  <li>the move is forbidden: a <em>vakra</em> (zig-zag) raga such as Gaud Sarang forbids certain straight
+    moves, so the melody must turn back first.</li>
+</ol>
+<p>The ragas, their scales and rules are on the <a href="ragas.html">ragas page</a>. They are data, in
+  <code>sargam/ragas.toml</code>; add your own in a file and load it with
+  <code>sargam --ragas mine.toml ...</code>. The loader checks every rule the language relies on.</p>
+
+<h2 id="instructions">Instructions</h2>
+<p>Positions are counted along the raga's own scale: in a five-note raga, <code>S</code> is degree 0 and
+  <code>S'</code> degree 5. A phrase's instruction is chosen by its steps. A one-note phrase is
+  <code>nop</code>.</p>
+{{op_tables}}
+
+<h2 id="numbers">Numbers</h2>
+<p><code>push</code>, <code>call</code> and <code>fn</code> take an operand written as base-5 digits after
+  their head notes; a note's digit is its scale degree, so any raga with at least five notes can write any
+  number. In Bhupali, <code>S R G D G</code> is <code>push</code> with digits 2 4 2 = 72.</p>
+
+<h2 id="machine">The machine</h2>
+<ul>
+  <li>A stack of unbounded integers, a memory of integer cells indexed by integers, an input stream and an
+    output stream.</li>
+  <li><code>loop</code> … <code>end</code> repeat while the top of the stack is not zero; they nest.</li>
+  <li><code>fn n</code> … <code>ret</code> define function <em>n</em>; arguments and results travel on the
+    stack, and recursion works.</li>
+  <li>Runaway programs stop after <code>--max-steps</code> instructions (10,000,000 by default) with an
+    error, never a hang. Underflow, division by zero and invalid characters are runtime errors that point
+    at the phrase.</li>
+</ul>
+
+<h2 id="assembly">Assembly (.sasm)</h2>
+<p>Readable stack assembly that <code>sargam compose FILE.sasm --raag R</code> turns into a melody. One
+  instruction may change the steps of a phrase but never where it starts, so the composer chooses each
+  start to move like a melody: close to where the last phrase ended, in the middle octave. Every phrase
+  it writes is grammatical by construction.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Macro</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><code>push -7</code>, <code>push 'A'</code></td><td>negative and character literals</td></tr>
+    <tr><td><code>print "text"</code></td><td>print a string (escapes <code>\n \t \0 \\ \" \'</code>)</td></tr>
+    <tr><td><code>neg</code>, <code>not</code>, <code>eq</code></td><td>negate; logical not (1 or 0); equality</td></tr>
+    <tr><td><code>set x</code> / <code>get x</code></td><td>named memory cells</td></tr>
+    <tr><td><code>if</code> … <code>else</code> … <code>endif</code></td><td>pops a condition; runs a branch</td></tr>
+    <tr><td><code>fn name</code> … <code>ret</code>, <code>call name</code></td><td>named functions</td></tr>
+  </tbody>
+</table></div>
+<p><code>sargam disasm</code> goes the other way, from a raga back to assembly, and
+  <code>sargam convert</code> re-composes a program in another raga.</p>
+
+<h2 id="bandish">Bandish</h2>
+<p>A <em>bandish</em> is the fixed composition a singer performs in a raga. Here it is a small high-level
+  language that compiles to assembly, and from there to any raga.</p>
+<pre><code>fn fact(n) {
+    if n &lt;= 1 { return 1 }
+    return n * fact(n - 1)
+}
+let i = 1
+while i &lt;= 10 { println(i, "! = ", fact(i))  i = i + 1 }</code></pre>
+<ul>
+  <li>Statements: <code>let</code>, assignment, <code>if</code>/<code>elif</code>/<code>else</code>,
+    <code>while</code>, <code>return</code>, calls; <code>array a[n]</code> for arrays.</li>
+  <li>Expressions: integers of any size, <code>+ - * / %</code> (floored), comparisons,
+    <code>and</code>, <code>or</code>, <code>not</code> (results 1 or 0; both sides are evaluated),
+    character literals <code>'c'</code>.</li>
+  <li>Built-ins: <code>print(...)</code>, <code>println(...)</code>, <code>putc(code)</code>,
+    <code>read()</code>.</li>
+  <li>Each call gets a frame in memory, so recursion works and locals are private. <code>return</code>
+    may appear anywhere. The machine has no comparison instruction, so <code>x &lt; 0</code> is computed as
+    <code>x // (x*x + 1)</code>, which is −1 exactly when <code>x</code> is negative.</li>
+</ul>
+<p><code>sargam compose prog.bandish --raag yaman --sasm</code> shows the compiled assembly, commented with
+  the source lines.</p>
+
+<h2 id="brainfuck">Brainfuck</h2>
+<p><code>sargam bf prog.bf --raag R</code> translates any Brainfuck program into a raga, which proves the
+  language Turing complete. Cells wrap at 8 bits, the tape is unbounded in both directions, and
+  <code>,</code> stores 0 at the end of input.</p>
+
+<h2 id="commands">Commands</h2>
+{{commands_table}}
+<p>Every command accepts <code>--help</code>. A global <code>--ragas FILE</code> loads extra ragas.</p>
+
+<h2 id="errors">Errors</h2>
+<p>Every error names its kind, the file, line and column, shows the line with a caret under the offending
+  note, and usually a hint. The exit code is 1 for an error and 2 for a misused command. An unexpected
+  Python traceback is a bug.</p>
+{{run: sargam check examples/errors/gaud.sargam}}
+</article>
+</div>

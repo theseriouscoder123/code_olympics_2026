@@ -1,7 +1,7 @@
 # Sargam developer commands. PYTHON can be overridden: make test PYTHON=python
 PYTHON ?= python3
 
-.PHONY: install test test-all roundtrip examples robustness playground
+.PHONY: install test test-all roundtrip examples robustness playground site
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -27,3 +27,7 @@ robustness:
 # Rebuild the package bundle the browser playground loads (tests fail if it is out of date).
 playground:
 	$(PYTHON) tools/build_playground.py
+
+# Rebuild the website in docs/ from site/ (pages, tables and terminal output come from the package).
+site: playground
+	$(PYTHON) tools/build_site.py

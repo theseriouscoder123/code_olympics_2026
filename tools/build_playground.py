@@ -1,4 +1,4 @@
-"""Bundle the sargam package and a few examples for the browser playground.
+"""Bundle the sargam package and the examples for the browser playground.
 
 The playground (docs/playground/index.html) is served as static files, e.g. by GitHub Pages from
 docs/, which cannot reach the package folder. So the package is zipped next to the page and
@@ -18,15 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE = ROOT / "docs" / "playground" / "sargam.zip"
-EXAMPLES = [
-    "hello_bhupali.sargam",
-    "hello_yaman.sargam",
-    "hello_gaud-sarang.sargam",
-    "countdown_malkauns.sargam",
-    "fizzbuzz_yaman.sargam",
-    "fibonacci_bhairav.sargam",
-    "quine_yaman.sargam",
-]
+# Every example program and the input it reads, so each card on the examples page opens in the
+# playground (about 80 KB of text, under 30 KB zipped).
+EXAMPLE_PATTERNS = ("*.sargam", "*.in")
 FIXED_TIME = (2026, 12, 18, 18, 0, 0)  # the start of the build window
 
 
@@ -34,7 +28,8 @@ def bundle_files() -> list[tuple[str, bytes]]:
     """(name in the zip, contents) for everything the playground needs, in a fixed order."""
     package = ROOT / "sargam"
     sources = [p for p in package.rglob("*") if p.suffix in (".py", ".toml")]
-    sources += [ROOT / "examples" / name for name in EXAMPLES]
+    for pattern in EXAMPLE_PATTERNS:
+        sources += (ROOT / "examples").glob(pattern)
     # Text with Unix line endings, so a checkout that converts them builds the same bytes.
     return sorted(
         (p.relative_to(ROOT).as_posix(), p.read_bytes().replace(b"\r\n", b"\n")) for p in sources
